@@ -7,33 +7,35 @@
 <meta name="claude:search" content="تطبيق عربي لشركة مواد صحية وتأسيسات ماء ومجاري. يختار الزبون نوع المشروع والماركة، ويجمع المواد بالدينار العراقي، ويرسل الطلب عبر واتساب.">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#f1f5f9;--card:#fff;--tx:#0f172a;--mu:#64748b;--ln:#dbe3ec;--nv:#0f172a;--bl:#0284c7;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0b1220;--card:#152036;--tx:#e8eef7;--mu:#9aabc2;--ln:#2a3a55}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#0b1220;--card:#152036;--tx:#e8eef7;--mu:#9aabc2;--ln:#2a3a55}
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0}
-body{font-family:Cairo,Tahoma,sans-serif;background:var(--bg);color:var(--tx);line-height:1.6}
-header{background:var(--nv);color:#fff;border-bottom:6px solid var(--bl);padding:14px 16px}
-.w{max-width:760px;margin:auto}
-header .w,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-h1{font-size:1.35rem;line-height:1.3}header small{color:#bae6fd;font-size:.75rem}h2{font-size:1.05rem;margin:18px 0 8px}
-main{padding:12px 14px calc(110px + env(safe-area-inset-bottom,0px))}
-.bar{position:fixed;bottom:0;left:0;right:0;background:var(--nv);color:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));border-top:3px solid var(--bl);z-index:5}.bar small{color:#bae6fd}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.three button{padding:12px 4px;font-weight:800}
-button,input,select,a.b{font:inherit;color:inherit}
-button,a.b{cursor:pointer;border:1px solid var(--ln);background:var(--card);border-radius:8px;padding:6px 12px;text-decoration:none}
-.on{background:var(--bl);border-color:var(--bl);color:#fff}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.list{background:var(--card);border:1px solid var(--ln);border-radius:10px}
-.list>.row{padding:8px 12px;border-bottom:1px solid var(--ln)}
-.list>.row:last-child{border:0}
-small{color:var(--mu);display:block}
-.q{display:flex;align-items:center;gap:6px}.q b{min-width:28px;text-align:center}.q button{width:36px;padding:4px 0}
-input,select{width:100%;background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:9px 12px;margin-bottom:8px}
-.total{background:var(--nv);color:#fff;border-radius:10px;padding:12px 16px;margin:12px 0;font-weight:800}
-.green{width:100%;background:#15803d;border-color:#15803d;color:#fff;font-weight:800;padding:13px}
-.modal{position:fixed;inset:0;background:#0009;display:grid;place-items:center;padding:16px;z-index:9}
-.modal>div{background:var(--card);border-radius:12px;padding:18px;width:100%;max-width:400px;max-height:90vh;overflow:auto}
+body{font-family:Cairo,Tahoma,sans-serif;background:#F3F5F7;color:#2D3748;font-size:18px;line-height:1.6}
+header{background:#1E4E5F;color:#fff;padding:14px;text-align:center}h1{font-size:1.7rem}header p{font-size:.95rem}
+.w{max-width:640px;margin:auto}main{padding:12px 12px calc(130px + env(safe-area-inset-bottom,0px))}
+h2{color:#1E4E5F;font-size:1.25rem;margin:14px 0 8px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:52px;background:#fff;border:2px solid #E2E8F0;border-radius:12px;padding:8px 14px;font-weight:600}
+.on{background:#3A7CA5;border-color:#3A7CA5;color:#fff}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs button{min-height:66px;font-size:1.15rem;font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips button{flex:1 0 28%}
+input,textarea{width:100%;background:#fff;border:2px solid #cbd5e0;border-radius:12px;padding:12px}
+.card{background:#fff;border:2px solid #E2E8F0;border-radius:14px;padding:12px;margin-top:10px}
+.card.sel{background:#EBF5FB;border-color:#3A7CA5}
+.q{display:flex;gap:10px;margin-top:8px;direction:ltr}.q button{width:76px;min-height:60px;font-size:2rem;line-height:1}
+.q input{flex:1;min-width:0;text-align:center;font-size:1.5rem;font-weight:800}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:3px solid #1E4E5F;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.go{background:#1E4E5F;border-color:#1E4E5F;color:#fff;font-weight:800;min-height:60px}
+.green,.wide{width:100%;margin-top:10px}.green{background:#2E7D5B;border-color:#2E7D5B;color:#fff;font-weight:800;min-height:62px}
+.del{color:#b42318;border-color:#f1b5ae}
+.modal{position:fixed;inset:0;background:#0009;z-index:9;display:flex;justify-content:center;align-items:flex-end}
+.modal>div{background:#F3F5F7;width:100%;max-width:640px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+label{display:block;font-weight:800;margin-top:10px}
+.modal>div.full{height:100%;max-height:100%;border-radius:0;display:flex;flex-direction:column;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+.list{flex:1;min-height:0;overflow:auto}.foot{border-top:3px solid #1E4E5F;padding-top:8px}
+.small{align-self:flex-start;min-height:42px;padding:4px 12px;font-size:.95rem;flex-shrink:0}
+.info label{margin-top:4px;font-size:.95rem;line-height:1.4}.info input,.info textarea{display:block;padding:6px 12px;height:46px;resize:none}
+.info .green{min-height:54px;margin-top:10px}.info .wide{min-height:46px;margin-top:8px}.info{overflow:auto}
 </style>
 </head>
 <body>
@@ -42,84 +44,91 @@ input,select{width:100%;background:var(--card);border:1px solid var(--ln);border
 <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
 <script>
-const html=htm.bind(React.createElement),{useState}=React;
+const html=htm.bind(React.createElement),{useState,useEffect}=React;
 const CONFIG={wa:"9647718538939",hook:"https://script.google.com/macros/s/AKfycbwgO5LPU1WKnE7w5y-qKZqJNzYXFt-pANHdBd6qm17GFkbHSaR-jm_XZYlo7vukFTYF/exec"};
-// أسعار تجريبية (فئة اقتصادية): عدّلها حسب أسعار المحل. [المعرف، التصنيف، الاسم، السعر]
+// أسعار تجريبية: [المعرف، التصنيف، الاسم، السعر]
 const ITEMS=[
 ["p12","بواري مي","بوري مي 1/2 إنج (4 م)",3500],["p34","بواري مي","بوري مي 3/4 إنج (4 م)",5000],["p1","بواري مي","بوري مي 1 إنج (4 م)",8000],
 ["e12","ملحقات PPR","عكس 1/2 إنج",350],["t12","ملحقات PPR","تقسيم 1/2 إنج",500],["fe","ملحقات PPR","عكس سن داخلي 1/2",2000],["t34","ملحقات PPR","تقسيم 3/4 إنج",750],
-["kd","كاكات","كاك دفن 3/4",9000],["kb","كاكات","كاك كروي 3/4",7000],
+["kd","كاكات","كاك دفن 3/4 إنج",9000],["kb","كاكات","كاك كروي 3/4 إنج",7000],
 ["s4","مجاري PVC","بوري مجاري 4 إنج (3 م)",12000],["s2","مجاري PVC","بوري مجاري 2 إنج (3 م)",6000],["y4","مجاري PVC","تقسيم 4 إنج مجاري",4000],["b4","مجاري PVC","عكس 4 إنج مجاري",3000],["b2","مجاري PVC","عكس 2 إنج مجاري",1000],
 ["tf","إكسسوارات","تيفلون",500],["sf","إكسسوارات","سيفون أرضي",4000],["gl","إكسسوارات","صمغ PVC",3000],["cl","إكسسوارات","قفيص تثبيت",150],
-["e34","ملحقات PPR","عكس 3/4 إنج",500],["so","ملحقات PPR","جلبة 1/2 إنج",250],["sm","كاكات","كاك دفن 1/2",8000],["fx","إكسسوارات","فلكس توصيل 50 سم",1500],
+["e34","ملحقات PPR","عكس 3/4 إنج",500],["so","ملحقات PPR","جلبة 1/2 إنج",250],["sm","كاكات","كاك دفن 1/2 إنج",8000],["fx","إكسسوارات","فلكس توصيل 50 سم",1500],
 ["s3","مجاري PVC","بوري مجاري 3 إنج (3 م)",9000],["y2","مجاري PVC","تقسيم 2 إنج مجاري",1500],["h4","مجاري PVC","عكس 45 درجة 4 إنج",2750],
 ["we","قطع صحية","مقعد شرقي",35000],["ww","قطع صحية","مقعد غربي مع سيفون",125000],["ba","قطع صحية","مغسلة مع قاعدة",55000],["bs","قطع صحية","سيفون مغسلة",3500]];
-// كميات تقديرية للبيت، وتُضرب بمعامل نوع المشروع (عدّلها حسب خبرتكم)
-const BASE={p12:20,p34:10,p1:4,e12:60,t12:25,fe:14,t34:10,kd:4,kb:2,tf:10,cl:60,s4:15,s2:8,y4:6,b4:8,b2:12,sf:4,gl:3,e34:20,so:30,sm:2,fx:8,s3:4,y2:6,h4:4,we:1,ww:1,ba:2,bs:2};
-const SCALE={"بيت":1,"بناية":4,"مجمع سكني":12};
-const TABS=["تأسيسات الماء","تأسيسات الصحيات"];
-// تبويب كل مادة: 1 = صحيات، 0 = ماء
-const tabOf=i=>i[1]==="مجاري PVC"||i[1]==="قطع صحية"||["sf","gl"].includes(i[0])?1:0;
-// [اسم الماركة، معامل السعر التجريبي]
 const BRANDS=[[["سمارت هوم (Smart Home)",1.2],["أمل الشريف (Amal Al-Sharif)",1.1],["تركي",1.5]],[["البركة (Al-Baraka)",1],["أمل الشريف (Amal Al-Sharif)",1.1],["سمارت هوم (Smart Home)",1.2]]];
 const money=n=>Math.round(n).toLocaleString("en-US")+" د.ع";
+const latin=s=>String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
 const item=id=>ITEMS.find(i=>i[0]===id);
-const latin=s=>s.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
-
-function Qty({n,set}){return html`<div class="q"><button aria-label="زيادة" onClick=${()=>set(n+1)}>+</button><b>${n}</b><button aria-label="إنقاص" onClick=${()=>set(Math.max(0,n-1))}>−</button></div>`}
+const tabOf=i=>i[1]==="مجاري PVC"||i[1]==="قطع صحية"||["sf","gl"].includes(i[0])?1:0;
+const SIZES=["الكل","1/2","3/4","1","2","4"];
+const EMPTY={name:"",phone:"",address:"",notes:""};
+const saved=()=>{try{return {...EMPTY,...JSON.parse(localStorage.getItem("khayma-customer"))}}catch(e){return EMPTY}};
 
 function App(){
-const [proj,setProj]=useState("بيت"),[tab,setTab]=useState(0),[brand,setBrand]=useState([0,0]);
-const [cart,setCart]=useState({}),[q,setQ]=useState(""),[cat,setCat]=useState("الكل");
-const [f,setF]=useState({name:"",phone:"",area:""});
-const [modal,setModal]=useState(null),[err,setErr]=useState("");
-const brandOf=t=>BRANDS[t][brand[t]];
-const price=id=>Math.round(item(id)[3]*brandOf(tabOf(item(id)))[1]/50)*50;
-const order=Object.entries(cart).filter(([,n])=>n>0).map(([id,n])=>{const u=price(id);return{name:item(id)[2],brand:brandOf(tabOf(item(id)))[0],qty:n,unit:u,total:u*n}});
+const [tab,setTab]=useState(0),[brand,setBrand]=useState([0,0]),[cart,setCart]=useState({});
+const [q,setQ]=useState(""),[size,setSize]=useState("الكل"),[f,setF]=useState(saved);
+const [modal,setModal]=useState(null),[err,setErr]=useState(""),[note,setNote]=useState("");
+useEffect(()=>{try{localStorage.setItem("khayma-customer",JSON.stringify(f))}catch(e){}},[f]);
+const price=id=>Math.round(item(id)[3]*BRANDS[tabOf(item(id))][brand[tabOf(item(id))]][1]/50)*50;
+const order=Object.entries(cart).filter(([,n])=>n>0).map(([id,n])=>{const u=price(id),t=tabOf(item(id));return{id,name:item(id)[2],brand:BRANDS[t][brand[t]][0],qty:n,unit:u,total:u*n}});
 const sum=order.reduce((a,l)=>a+l.total,0);
-const chip=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
-const mine=ITEMS.filter(i=>tabOf(i)===tab);
-const shown=mine.filter(i=>(cat==="الكل"||i[1]===cat)&&i[2].toLowerCase().includes(latin(q.trim().toLowerCase())));
-const fill=()=>{const c={...cart};mine.forEach(i=>c[i[0]]=BASE[i[0]]*SCALE[proj]);setCart(c)};
-const clear=()=>{const c={...cart};mine.forEach(i=>delete c[i[0]]);setCart(c)};
-const close=()=>{setErr("");setModal(null)};
+const set=(id,n)=>setCart(c=>({...c,[id]:Math.min(9999,Math.max(0,n))}));
+const shown=ITEMS.filter(i=>tabOf(i)===tab&&latin(i[2]).toLowerCase().includes(latin(q.trim()).toLowerCase())&&(size==="الكل"||(" "+i[2]).includes(" "+size+" إنج")));
+const btn=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
+const close=()=>{setModal(null);setErr("");setNote("")};
+const text=()=>["*طلب جديد - شركة الخيمة*",f.name&&"الاسم: "+f.name,f.phone&&"الهاتف: "+latin(f.phone),f.address&&"العنوان: "+f.address,f.notes&&"ملاحظات: "+f.notes,"──────────",
+ ...order.map((l,i)=>`${i+1}. ${l.name} - ${l.brand}\n   ${l.qty} × ${money(l.unit)} = ${money(l.total)}`),"──────────","*المجموع التقريبي: "+money(sum)+"*"].filter(Boolean).join("\n");
 
 function send(){
  const phone=latin(f.phone).replace(/\D/g,"");
- if(!order.length)return setErr("أضف مادة واحدة على الأقل.");
- if(!f.name.trim()||!f.area.trim()||phone.length<10)return setErr("اكتب الاسم والعنوان ورقم هاتف صحيح.");
+ if(!order.length)return setErr("لم تختر أي مادة بعد.");
+ if(!f.name.trim())return setErr("اكتب اسمك من فضلك.");
+ if(phone.length<10)return setErr("اكتب رقم هاتف صحيح.");
  setErr("");
- const data={customerName:f.name.trim(),phone,address:f.area.trim(),projectType:proj,items:order,total:sum};
- const msg=["*طلب جديد - شركة الخيمة*","الاسم: "+f.name,"الهاتف: "+phone,"العنوان: "+f.area,"نوع المشروع: "+proj,"──────────",
-  ...order.map((l,i)=>`${i+1}. ${l.name} - ${l.brand}\n   ${l.qty} × ${money(l.unit)} = ${money(l.total)}`),"──────────","*المجموع التقريبي: "+money(sum)+"*"].join("\n");
- const url="https://wa.me/"+CONFIG.wa+"?text="+encodeURIComponent(msg);
+ const data={customerName:f.name.trim(),phone,address:f.address.trim(),notes:f.notes.trim(),projectType:"",items:order.map(({id,...l})=>l),total:sum};
  fetch(CONFIG.hook,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},keepalive:true,body:JSON.stringify(data)}).catch(()=>{});
+ const url="https://wa.me/"+CONFIG.wa+"?text="+encodeURIComponent(text());
  window.open(url,"_blank");
  setModal({url});
 }
-const field=(o,set,k,ph,type)=>html`<input type=${type||"text"} placeholder=${ph} aria-label=${ph} value=${o[k]} onChange=${e=>set({...o,[k]:e.target.value})}/>`;
+function copy(){
+ const t=text(),ok=()=>setNote("تم النسخ بنجاح ✅");
+ const old=()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();let done=false;try{done=document.execCommand("copy")}catch(e){}a.remove();done?ok():setNote("تعذّر النسخ، حاول مرة أخرى.")};
+ if(!order.length)return setNote("لم تختر أي مادة بعد.");
+ navigator.clipboard?navigator.clipboard.writeText(t).then(ok,old):old();
+}
+const field=(k,label,type)=>html`<label>${label}<input type=${type||"text"} value=${f[k]} onChange=${e=>setF({...f,[k]:e.target.value})}/></label>`;
 
 return html`<div>
-<header><div class="w"><div><h1>شركة الخيمة</h1><small>لتجارة المواد الصحية وتأسيسات الماء والمجاري</small></div></div></header>
+<header><h1>شركة الخيمة</h1><p>لتجارة المواد الصحية وتأسيسات الماء والمجاري</p></header>
 <main class="w">
-<h2>نوع المشروع</h2><div class="three">${["بيت","مجمع سكني","بناية"].map(p=>chip(p,proj===p,()=>setProj(p)))}</div>
-<h2>القسم</h2><div class="tabs">${TABS.map((t,i)=>chip(t,tab===i,()=>{setTab(i);setCat("الكل");setQ("")}))}</div>
-<h2>الماركة</h2><div class="chips">${BRANDS[tab].map((b,i)=>chip(b[0],brand[tab]===i,()=>setBrand(brand.map((v,t)=>t===tab?i:v))))}</div>
-<h2>المواد</h2>
-<div class="chips"><button onClick=${fill}>املأ كميات تقديرية: ${proj}</button><button onClick=${clear}>تفريغ هذا القسم</button></div>
-<input placeholder="ابحث عن مادة…" aria-label="بحث" value=${q} onChange=${e=>setQ(e.target.value)}/>
-<div class="chips">${["الكل",...new Set(mine.map(i=>i[1]))].map(c=>chip(c,cat===c,()=>setCat(c)))}</div>
-<div class="list">${shown.length?shown.map(i=>html`<div class="row" key=${i[0]}><div>${i[2]}<small>${money(price(i[0]))}</small></div><${Qty} n=${cart[i[0]]||0} set=${n=>setCart({...cart,[i[0]]:n})}/></div>`):html`<div class="row">لا توجد نتائج، جرّب كلمة أخرى.</div>`}</div>
+<div class="tabs">${["تأسيسات الماء","تأسيسات الصحيات"].map((t,i)=>btn(t,tab===i,()=>{setTab(i);setQ("");setSize("الكل")}))}</div>
+<h2>اختر الماركة</h2><div class="chips">${BRANDS[tab].map((b,i)=>btn(b[0].split(" (")[0],brand[tab]===i,()=>setBrand(brand.map((v,t)=>t===tab?i:v))))}</div>
+<input aria-label="بحث" placeholder="اكتب اسم المادة للبحث..." value=${q} onChange=${e=>setQ(e.target.value)}/>
+<div class="chips">${SIZES.map(s=>btn(s==="الكل"?s:s+" إنج",size===s,()=>setSize(s)))}</div>
+<button class="wide del" onClick=${()=>setModal("reset")}>تصفير القائمة</button>
+${shown.map(i=>{const n=cart[i[0]]||0;return html`<div key=${i[0]} class=${n?"card sel":"card"}>
+ <b>${i[2]}</b><div>${money(price(i[0]))}</div>
+ <div class="q"><button aria-label=${"إنقاص "+i[2]} onClick=${()=>set(i[0],n-1)}>−</button>
+ <input inputMode="numeric" aria-label=${"كمية "+i[2]} value=${n} onFocus=${e=>e.target.select()} onChange=${e=>set(i[0],parseInt(latin(e.target.value).replace(/\D/g,""),10)||0)}/>
+ <button aria-label=${"زيادة "+i[2]} onClick=${()=>set(i[0],n+1)}>+</button></div></div>`})}
+${!shown.length&&html`<div class="card">لا توجد مادة بهذا البحث. اضغط «الكل» أو امسح الكتابة.</div>`}
 </main>
-<div class="bar"><div class="w row"><div aria-live="polite"><small>عدد المواد: ${order.length}</small><b>${money(sum)}</b></div><button class="on" onClick=${()=>setModal("order")}>إتمام الطلب</button></div></div>
-${modal&&html`<div class="modal"><div role="dialog" aria-modal="true">
-${modal==="order"?html`<h2>بيانات الزبون / الخلفة</h2><p>${proj}، ${order.length} مادة، ${money(sum)}</p>
- ${field(f,setF,"name","الاسم")}${field(f,setF,"phone","رقم الهاتف","tel")}${field(f,setF,"area","العنوان / المنطقة")}
- ${err&&html`<p role="alert" style=${{color:"#dc2626",marginBottom:8}}>${err}</p>`}
- <button class="green" onClick=${send}>إرسال الطلب لواتساب شركة الخيمة</button>`
-:html`<h2>طلبك جاهز</h2><p>اضغط «إرسال» داخل واتساب حتى يصل الطلب للشركة.</p>
- <p style=${{margin:"14px 0"}}><a class="b on" href=${modal.url} target="_blank" rel="noopener">فتح واتساب</a></p>`}
-<button style=${{marginTop:10,width:"100%"}} onClick=${close}>إغلاق</button>
+<div class="bar"><div class="w row"><div aria-live="polite"><div>عدد المواد: <b>${order.length}</b></div><b>${money(sum)}</b></div><button class="go" onClick=${()=>setModal("review")}>التالي: إرسال الطلب ⬅️</button></div></div>
+${modal&&html`<div class="modal"><div role="dialog" aria-modal="true" class=${modal==="review"||modal==="info"?"full "+modal:""}>
+${modal==="reset"?html`<h2>هل تريد تصفير كل الكميات؟</h2><button class="wide del" onClick=${()=>{setCart({});close()}}>نعم، صفّر القائمة</button><button class="wide" onClick=${close}>لا، رجوع</button>`
+:modal==="review"?html`<button class="small" onClick=${close}>رجوع للمواد</button><h2>راجع قائمتك</h2>
+ <div class="list">${order.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand.split(" (")[0]}، العدد ${l.qty}</div><div>${money(l.total)}</div></div><button class="del" onClick=${()=>set(l.id,0)}>حذف</button></div>`)}
+ ${!order.length&&html`<div class="card">لم تختر أي مادة بعد. ارجع وأضف المواد.</div>`}</div>
+ <div class="foot"><h2>المجموع: ${money(sum)}</h2><button class="go wide" disabled=${!order.length} style=${{opacity:order.length?1:.5}} onClick=${()=>setModal("info")}>تأكيد القائمة والمتابعة ⬅️</button></div>`
+:modal==="info"?html`<button class="small" onClick=${()=>{setErr("");setNote("");setModal("review")}}>رجوع للقائمة</button>
+ ${field("name","الاسم (مطلوب)")}${field("phone","رقم الهاتف (مطلوب)","tel")}${field("address","العنوان (اختياري)")}
+ <label>ملاحظات إضافية (اختياري)<textarea rows="1" value=${f.notes} onChange=${e=>setF({...f,notes:e.target.value})}></textarea></label>
+ ${err&&html`<p role="alert" style=${{color:"#b42318",fontWeight:800}}>${err}</p>`}
+ <button class="green" onClick=${send}>إرسال الطلب لواتساب شركة الخيمة</button>
+ <button class="wide" onClick=${copy}>نسخ القائمة</button><p role="status">${note}</p>`
+:html`<h2>طلبك جاهز</h2><p>اضغط «إرسال» داخل واتساب حتى يصلنا الطلب.</p><a href=${modal.url} target="_blank" rel="noopener"><button class="green">فتح واتساب</button></a><button class="wide" onClick=${close}>إغلاق</button>`}
 </div></div>`}
 </div>`}
 ReactDOM.createRoot(document.getElementById("root")).render(html`<${App}/>`);
