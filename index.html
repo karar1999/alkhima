@@ -16,7 +16,7 @@ h2{color:#1E4E5F;font-size:1.25rem;margin:14px 0 8px}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;min-height:52px;background:#fff;border:2px solid #E2E8F0;border-radius:12px;padding:8px 14px;font-weight:600}
 .on{background:#3A7CA5;border-color:#3A7CA5;color:#fff}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs button{min-height:66px;font-size:1.15rem;font-weight:800}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs button{min-height:60px;font-size:1.1rem;font-weight:800}.tabs button:last-child{grid-column:1/-1}.spin{width:42px;height:42px;margin:0 auto 12px;border:5px solid #E2E8F0;border-top-color:#3A7CA5;border-radius:50%;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chips button{flex:1 0 28%}
 input,textarea{width:100%;background:#fff;border:2px solid #cbd5e0;border-radius:12px;padding:12px}
 .card{background:#fff;border:2px solid #E2E8F0;border-radius:14px;padding:12px;margin-top:10px}
@@ -36,6 +36,20 @@ label{display:block;font-weight:800;margin-top:10px}
 .small{align-self:flex-start;min-height:42px;padding:4px 12px;font-size:.95rem;flex-shrink:0}
 .info label{margin-top:4px;font-size:.95rem;line-height:1.4}.info input,.info textarea{display:block;padding:6px 12px;height:46px;resize:none}
 .info .green{min-height:54px;margin-top:10px}.info .wide{min-height:46px;margin-top:8px}.info{overflow:auto}
+.card{text-align:right}.card>b{display:block;line-height:1.5}.price{color:#1E4E5F;font-weight:800}
+input::placeholder{color:#4A5568;opacity:1;font-weight:600}
+header{padding:8px 12px}h1{line-height:1.3}main{padding-top:8px}main h2{margin:6px 0 2px;font-size:1.1rem}
+main .tabs{gap:6px}main .tabs button{min-height:50px;padding:4px 8px}main .chips{margin:6px 0;gap:6px}main .chips button{min-height:46px;padding:4px 8px}main .wide{margin-top:2px;min-height:44px;padding:4px}main .card{margin-top:8px}
+main .chips.sizes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}main .chips.sizes button{padding:4px 0;font-size:.9rem;white-space:nowrap}
+.bar{transform:translateY(110%);visibility:hidden;transition:transform .3s,visibility .3s}.bar.show{transform:none;visibility:visible}
+.filters{background:#fff;border-radius:14px;padding:8px;box-shadow:0 2px 10px #1e4e5f22;margin-bottom:10px}
+main .filters .tabs,main .filters .chips,main .filters .chips.sizes{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0;scrollbar-width:none;padding:2px 0}
+main .filters .tabs button,main .filters .chips button{flex:1 0 auto;min-height:40px;border-radius:999px;padding:2px 14px;font-size:.92rem;font-weight:600;white-space:nowrap;border-width:1px}
+.filters .chips,.filters input{margin-top:6px!important}main .filters .chips{margin-top:6px}.filters input{padding:6px 14px;border-radius:999px;border-width:1px}
+.head{margin:0 4px}main .head h2{margin:0}.link{background:none;border:0;color:#b42318;text-decoration:underline;font-size:.95rem;min-height:40px;padding:0 4px}
+main .card.item{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-top:6px;border-width:1px}
+.txt{flex:1;min-width:0;overflow-wrap:anywhere}.txt b{display:block;font-size:1rem;line-height:1.45}.txt .price{font-size:.95rem}
+.item .q{margin:0;gap:4px;flex-shrink:0}.item .q button{width:44px;min-height:44px;padding:0;font-size:1.5rem}.item .q input{flex:none;width:52px;height:44px;padding:0;font-size:1.15rem;border-width:1px}
 </style>
 </head>
 <body>
@@ -45,40 +59,89 @@ label{display:block;font-weight:800;margin-top:10px}
 <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
 <script>
 const html=htm.bind(React.createElement),{useState,useEffect}=React;
-const CONFIG={wa:"9647718538939",hook:"https://script.google.com/macros/s/AKfycbwgO5LPU1WKnE7w5y-qKZqJNzYXFt-pANHdBd6qm17GFkbHSaR-jm_XZYlo7vukFTYF/exec"};
-// أسعار تجريبية: [المعرف، التصنيف، الاسم، السعر]
-const ITEMS=[
-["p12","بواري مي","بوري مي 1/2 إنج (4 م)",3500],["p34","بواري مي","بوري مي 3/4 إنج (4 م)",5000],["p1","بواري مي","بوري مي 1 إنج (4 م)",8000],
-["e12","ملحقات PPR","عكس 1/2 إنج",350],["t12","ملحقات PPR","تقسيم 1/2 إنج",500],["fe","ملحقات PPR","عكس سن داخلي 1/2",2000],["t34","ملحقات PPR","تقسيم 3/4 إنج",750],
-["kd","كاكات","كاك دفن 3/4 إنج",9000],["kb","كاكات","كاك كروي 3/4 إنج",7000],
-["s4","مجاري PVC","بوري مجاري 4 إنج (3 م)",12000],["s2","مجاري PVC","بوري مجاري 2 إنج (3 م)",6000],["y4","مجاري PVC","تقسيم 4 إنج مجاري",4000],["b4","مجاري PVC","عكس 4 إنج مجاري",3000],["b2","مجاري PVC","عكس 2 إنج مجاري",1000],
-["tf","إكسسوارات","تيفلون",500],["sf","إكسسوارات","سيفون أرضي",4000],["gl","إكسسوارات","صمغ PVC",3000],["cl","إكسسوارات","قفيص تثبيت",150],
-["e34","ملحقات PPR","عكس 3/4 إنج",500],["so","ملحقات PPR","جلبة 1/2 إنج",250],["sm","كاكات","كاك دفن 1/2 إنج",8000],["fx","إكسسوارات","فلكس توصيل 50 سم",1500],
-["s3","مجاري PVC","بوري مجاري 3 إنج (3 م)",9000],["y2","مجاري PVC","تقسيم 2 إنج مجاري",1500],["h4","مجاري PVC","عكس 45 درجة 4 إنج",2750],
-["we","قطع صحية","مقعد شرقي",35000],["ww","قطع صحية","مقعد غربي مع سيفون",125000],["ba","قطع صحية","مغسلة مع قاعدة",55000],["bs","قطع صحية","سيفون مغسلة",3500]];
-const BRANDS=[[["سمارت هوم (Smart Home)",1.2],["أمل الشريف (Amal Al-Sharif)",1.1],["تركي",1.5]],[["البركة (Al-Baraka)",1],["أمل الشريف (Amal Al-Sharif)",1.1],["سمارت هوم (Smart Home)",1.2]]];
+const CONFIG={wa:"9647740262210",hook:"https://script.google.com/macros/s/AKfycbwgO5LPU1WKnE7w5y-qKZqJNzYXFt-pANHdBd6qm17GFkbHSaR-jm_XZYlo7vukFTYF/exec"};
 const money=n=>Math.round(n).toLocaleString("en-US")+" د.ع";
 const latin=s=>String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
-const item=id=>ITEMS.find(i=>i[0]===id);
-const tabOf=i=>i[1]==="مجاري PVC"||i[1]==="قطع صحية"||["sf","gl"].includes(i[0])?1:0;
-const SIZES=["الكل","1/2","3/4","1","2","4"];
+const TABS=["تأسيسات الماء","تأسيسات الصحيات","تأسيس الغاز","تأسيس السبالت","المناهيل"];
+const SIZES={0:["25","32","50"],1:["2","3","4","6"],4:["300","400","500","630"]};
+const UNIT={0:"ملم",1:"انج",4:"ملم"};
+const norm=v=>latin(v??"").replace(/[أإآ]/g,"ا").toLowerCase().trim();
+const sectionOf=v=>TABS.findIndex(t=>norm(t)===norm(v).replace(/\s+/g," "));
+const pick=(r,keys)=>{for(const k in r)if(keys.includes(norm(k)))return String(r[k]??"").trim();return ""};
+// يقبل: مصفوفة صفوف، أو {items|data|products:[...]}، أو {اسم القسم:[...]}، أو صفوفاً أول صف فيها عناوين
+// يحذف اسم الماركة من بداية اسم المادة (لا ينطبق على التركي ولا المناهيل)
+const BRAND_RE=[/^\s*(?:ال)?برك[ةه](?![\u0621-\u064A])/,/^\s*سمارت\s*هوم(?![\u0621-\u064A])/,/^\s*(?:ال)?[أا]مل\s+(?:ال)?شريف(?![\u0621-\u064A])/];
+function clean(name,brand,tab){
+ if(tab===4||norm(brand).includes("تركي"))return name;
+ const re=BRAND_RE.find(r=>r.test(brand));
+ return re&&name.replace(re,"").replace(/^[\s\-–—:|\/،]+/,"")||name;
+}
+const toPrice=v=>Number((latin(v).replace(/[,٬،\s]/g,"").replace(/٫/g,".").match(/\d+(\.\d+)?/)||[0])[0]);
+function parse(json){
+ let list=Array.isArray(json)?json:json.items||json.data||json.products;
+ if(!list)list=Object.entries(json).flatMap(([sec,rows])=>Array.isArray(rows)?rows.map(r=>({section:sec,...r})):[]);
+ if(Array.isArray(list[0])){const [h,...rows]=list;list=rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])))}
+ const out=[],bad=[];
+ list.forEach((r,n)=>{
+  const section=pick(r,["القسم","section","category","التصنيف"]);
+  const name=pick(r,["المادة","اسم المادة","الاسم","name","item"]);
+  if(!section&&!name)return;
+  const tab=sectionOf(section);
+  if(tab<0||!name){bad.push("صف "+(n+2)+": "+(section||"بلا قسم")+" / "+(name||"بلا اسم"));return}
+  const brand=pick(r,["الماركة","brand","الشركة"])||"قياسي";
+  const size=pick(r,["القياس","size"]);
+  const priceKey=Object.keys(r).find(k=>["السعر","سعر المفرد","price"].includes(norm(k)))||Object.keys(r).find(k=>/سعر|price/.test(norm(k)));
+  const price=priceKey?toPrice(r[priceKey]):0;
+  out.push({id:"r"+n,tab,brand,price,size,name:clean(size&&!norm(name).includes(norm(size))?name+" "+size:name,brand,tab)});
+ });
+ if(!out.length)throw new Error("لم تُقرأ أي مادة. عدد الصفوف: "+list.length+"، الأعمدة المستلمة: "+Object.keys(list[0]||json).join("، ")+(bad.length?"، مثال: "+bad[0]:""));
+ return {out,bad};
+}
+function fits(it,v){
+ if(it.tab===0){ // الماء: أول قطر في القياس فقط
+  const m=norm(it.size||it.name).match(/(?<![\d./]|pn\s?)(16|20|25|32|40|50|63|75|90|110)(?![\d./])/);
+  return !!m&&m[1]===v;
+ }
+ let t=norm(it.size||it.name).replace(/(\d)\s*["”]/g,"$1 انج").replace(/انش/g,"انج");
+ if(it.tab===1&&t.includes("انج"))t=(t.match(/(?:[\d./]+\s*[*×x]\s*)*[\d./]+\s*انج/g)||[]).join(" ");
+ else if(it.tab===1&&!it.size)return false;
+ return new RegExp("(^|[^\\d./])"+v+"($|[^\\d./])").test(t);
+}
 const EMPTY={name:"",phone:"",address:"",notes:""};
 const saved=()=>{try{return {...EMPTY,...JSON.parse(localStorage.getItem("khayma-customer"))}}catch(e){return EMPTY}};
 
 function App(){
-const [tab,setTab]=useState(0),[brand,setBrand]=useState([0,0]),[cart,setCart]=useState({});
+const [tab,setTab]=useState(0),[brand,setBrand]=useState({}),[cart,setCart]=useState({});
+const [items,setItems]=useState(null),[fail,setFail]=useState("");
+function loadItems(){
+ setFail("");setItems(null);
+ fetch(CONFIG.hook)
+  .then(res=>{if(!res.ok)throw new Error("HTTP "+res.status);return res.text()})
+  .then(body=>{let data;try{data=JSON.parse(body)}catch(e){throw new Error("الرد ليس JSON: "+body.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,200))}
+   if(data&&data.error)throw new Error(data.error);
+   const {out,bad}=parse(data);if(bad.length)console.warn("صفوف لم تُقبل",bad);setItems(out)})
+  .catch(e=>setFail(e.name+": "+e.message));
+}
+useEffect(()=>{loadItems()},[]);
 const [q,setQ]=useState(""),[size,setSize]=useState("الكل"),[f,setF]=useState(saved);
 const [modal,setModal]=useState(null),[err,setErr]=useState(""),[note,setNote]=useState("");
 useEffect(()=>{try{localStorage.setItem("khayma-customer",JSON.stringify(f))}catch(e){}},[f]);
-const price=id=>Math.round(item(id)[3]*BRANDS[tabOf(item(id))][brand[tabOf(item(id))]][1]/50)*50;
-const order=Object.entries(cart).filter(([,n])=>n>0).map(([id,n])=>{const u=price(id),t=tabOf(item(id));return{id,name:item(id)[2],brand:BRANDS[t][brand[t]][0],qty:n,unit:u,total:u*n}});
+const all=items||[];
+const order=all.filter(i=>cart[i.id]>0).map(i=>({id:i.id,tab:i.tab,name:i.name,brand:i.brand,qty:cart[i.id],unit:i.price,total:i.price*cart[i.id]}));
 const sum=order.reduce((a,l)=>a+l.total,0);
 const set=(id,n)=>setCart(c=>({...c,[id]:Math.min(9999,Math.max(0,n))}));
-const shown=ITEMS.filter(i=>tabOf(i)===tab&&latin(i[2]).toLowerCase().includes(latin(q.trim()).toLowerCase())&&(size==="الكل"||(" "+i[2]).includes(" "+size+" إنج")));
+const inTab=all.filter(i=>i.tab===tab),brands=[...new Set(inTab.map(i=>i.brand))];
+const current=brands.includes(brand[tab])?brand[tab]:brands[0];
+const shown=inTab.filter(i=>(tab===4||i.brand===current)&&norm(i.name).includes(norm(q))&&(size==="الكل"||!SIZES[tab]||fits(i,size)));
 const btn=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
 const close=()=>{setModal(null);setErr("");setNote("")};
-const text=()=>["*طلب جديد - شركة الخيمة*",f.name&&"الاسم: "+f.name,f.phone&&"الهاتف: "+latin(f.phone),f.address&&"العنوان: "+f.address,f.notes&&"ملاحظات: "+f.notes,"──────────",
- ...order.map((l,i)=>`${i+1}. ${l.name} - ${l.brand}\n   ${l.qty} × ${money(l.unit)} = ${money(l.total)}`),"──────────","*المجموع التقريبي: "+money(sum)+"*"].filter(Boolean).join("\n");
+const text=()=>{
+ const groups={};
+ order.forEach(l=>{const g=l.tab===4?TABS[4]:TABS[l.tab]+" - "+l.brand;(groups[g]=groups[g]||[]).push("- "+l.name+" | العدد: "+l.qty)});
+ return ["*طلب جديد - شركة الخيمة*","الاسم: "+f.name.trim(),"الهاتف: "+latin(f.phone).trim(),"العنوان: "+(f.address.trim()||"-"),"الملاحظات: "+(f.notes.trim()||"-"),"",
+  ...Object.entries(groups).map(([g,rows])=>"📌 "+g+":\n"+rows.join("\n")+"\n"),
+  "──────────","*المجموع الكلي للطلبية: "+money(sum)+"*"].join("\n");
+};
 
 function send(){
  const phone=latin(f.phone).replace(/\D/g,"");
@@ -86,7 +149,7 @@ function send(){
  if(!f.name.trim())return setErr("اكتب اسمك من فضلك.");
  if(phone.length<10)return setErr("اكتب رقم هاتف صحيح.");
  setErr("");
- const data={customerName:f.name.trim(),phone,address:f.address.trim(),notes:f.notes.trim(),projectType:"",items:order.map(({id,...l})=>l),total:sum};
+ const data={customerName:f.name.trim(),phone,address:f.address.trim(),notes:f.notes.trim(),projectType:"",items:order.map(({id,tab,...l})=>l),total:sum};
  fetch(CONFIG.hook,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},keepalive:true,body:JSON.stringify(data)}).catch(()=>{});
  const url="https://wa.me/"+CONFIG.wa+"?text="+encodeURIComponent(text());
  window.open(url,"_blank");
@@ -103,23 +166,30 @@ const field=(k,label,type)=>html`<label>${label}<input type=${type||"text"} valu
 return html`<div>
 <header><h1>شركة الخيمة</h1><p>لتجارة المواد الصحية وتأسيسات الماء والمجاري</p></header>
 <main class="w">
-<div class="tabs">${["تأسيسات الماء","تأسيسات الصحيات"].map((t,i)=>btn(t,tab===i,()=>{setTab(i);setQ("");setSize("الكل")}))}</div>
-<h2>اختر الماركة</h2><div class="chips">${BRANDS[tab].map((b,i)=>btn(b[0].split(" (")[0],brand[tab]===i,()=>setBrand(brand.map((v,t)=>t===tab?i:v))))}</div>
+<div class="filters"><div class="tabs">${TABS.map((t,i)=>btn(t,tab===i,()=>{setTab(i);setQ("");setSize("الكل")}))}</div>
+${items&&!fail&&html`<div>
+${tab!==4&&brands.length>1&&html`<div><div class="chips">${brands.map(b=>btn(b,current===b,()=>setBrand({...brand,[tab]:b})))}</div></div>`}
 <input aria-label="بحث" placeholder="اكتب اسم المادة للبحث..." value=${q} onChange=${e=>setQ(e.target.value)}/>
-<div class="chips">${SIZES.map(s=>btn(s==="الكل"?s:s+" إنج",size===s,()=>setSize(s)))}</div>
-<button class="wide del" onClick=${()=>setModal("reset")}>تصفير القائمة</button>
-${shown.map(i=>{const n=cart[i[0]]||0;return html`<div key=${i[0]} class=${n?"card sel":"card"}>
- <b>${i[2]}</b><div>${money(price(i[0]))}</div>
- <div class="q"><button aria-label=${"إنقاص "+i[2]} onClick=${()=>set(i[0],n-1)}>−</button>
- <input inputMode="numeric" aria-label=${"كمية "+i[2]} value=${n} onFocus=${e=>e.target.select()} onChange=${e=>set(i[0],parseInt(latin(e.target.value).replace(/\D/g,""),10)||0)}/>
- <button aria-label=${"زيادة "+i[2]} onClick=${()=>set(i[0],n+1)}>+</button></div></div>`})}
-${!shown.length&&html`<div class="card">لا توجد مادة بهذا البحث. اضغط «الكل» أو امسح الكتابة.</div>`}
+${SIZES[tab]&&html`<div class="chips sizes">${["الكل",...SIZES[tab]].map(v=>btn(v==="الكل"?v:v+" "+UNIT[tab],size===v,()=>setSize(v)))}</div>`}
+</div>`}
+</div>
+${fail?html`<div class="card" role="alert"><b>تعذّر تحميل القائمة</b><p dir="auto">${fail}</p><button class="wide" onClick=${loadItems}>إعادة المحاولة</button></div>`
+:!items?html`<div class="card" role="status" style=${{textAlign:"center",padding:28}}><div class="spin"></div>جاري تحميل قائمة مواد شركة الخيمة...</div>`
+:html`<div>
+<div class="row head"><h2>المواد</h2><button class="link" onClick=${()=>setModal("reset")}>تصفير القائمة</button></div>
+${shown.map(i=>{const n=cart[i.id]||0;return html`<div key=${i.id} class=${n?"card item sel":"card item"}>
+ <div class="txt"><b>${i.name}</b><div class="price">${money(i.price)}</div></div>
+ <div class="q"><button aria-label=${"إنقاص "+i.name} onClick=${()=>set(i.id,n-1)}>−</button>
+ <input inputMode="numeric" aria-label=${"كمية "+i.name} value=${n} onFocus=${e=>e.target.select()} onChange=${e=>set(i.id,parseInt(latin(e.target.value).replace(/\D/g,""),10)||0)}/>
+ <button aria-label=${"زيادة "+i.name} onClick=${()=>set(i.id,n+1)}>+</button></div></div>`})}
+${!shown.length&&html`<div class="card">${inTab.length?"لا توجد مادة بهذا البحث. اضغط «الكل» أو امسح الكتابة.":"لا توجد مواد في هذا القسم حالياً."}</div>`}
+</div>`}
 </main>
-<div class="bar"><div class="w row"><div aria-live="polite"><div>عدد المواد: <b>${order.length}</b></div><b>${money(sum)}</b></div><button class="go" onClick=${()=>setModal("review")}>التالي: إرسال الطلب ⬅️</button></div></div>
+<div class=${order.length?"bar show":"bar"}><div class="w row"><div aria-live="polite"><div>عدد المواد: <b>${order.length}</b></div><b>${money(sum)}</b></div><button class="go" onClick=${()=>setModal("review")}>التالي: إرسال الطلب ⬅️</button></div></div>
 ${modal&&html`<div class="modal"><div role="dialog" aria-modal="true" class=${modal==="review"||modal==="info"?"full "+modal:""}>
 ${modal==="reset"?html`<h2>هل تريد تصفير كل الكميات؟</h2><button class="wide del" onClick=${()=>{setCart({});close()}}>نعم، صفّر القائمة</button><button class="wide" onClick=${close}>لا، رجوع</button>`
 :modal==="review"?html`<button class="small" onClick=${close}>رجوع للمواد</button><h2>راجع قائمتك</h2>
- <div class="list">${order.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand.split(" (")[0]}، العدد ${l.qty}</div><div>${money(l.total)}</div></div><button class="del" onClick=${()=>set(l.id,0)}>حذف</button></div>`)}
+ <div class="list">${order.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand}، العدد ${l.qty}</div><div>${money(l.total)}</div></div><button class="del" onClick=${()=>set(l.id,0)}>حذف</button></div>`)}
  ${!order.length&&html`<div class="card">لم تختر أي مادة بعد. ارجع وأضف المواد.</div>`}</div>
  <div class="foot"><h2>المجموع: ${money(sum)}</h2><button class="go wide" disabled=${!order.length} style=${{opacity:order.length?1:.5}} onClick=${()=>setModal("info")}>تأكيد القائمة والمتابعة ⬅️</button></div>`
 :modal==="info"?html`<button class="small" onClick=${()=>{setErr("");setNote("");setModal("review")}}>رجوع للقائمة</button>
