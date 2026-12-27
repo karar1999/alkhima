@@ -50,6 +50,13 @@ main .filters .tabs button,main .filters .chips button{flex:1 0 auto;min-height:
 main .card.item{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-top:6px;border-width:1px}
 .txt{flex:1;min-width:0;overflow-wrap:anywhere}.txt b{display:block;font-size:1rem;line-height:1.45}.txt .price{font-size:.95rem}
 .item .q{margin:0;gap:4px;flex-shrink:0}.item .q button{width:44px;min-height:44px;padding:0;font-size:1.5rem}.item .q input{flex:none;width:52px;height:44px;padding:0;font-size:1.15rem;border-width:1px}
+header{padding:5px 10px}header h1{font-size:1.15rem;line-height:1.35}header p{font-size:.72rem;line-height:1.4;color:#dbeafe}main{padding-top:6px}
+.on{background:#1E4E5F;border-color:#1E4E5F;color:#fff}
+main .filters{padding:5px 8px 7px;margin-bottom:6px}main .filters button:not(.on){border-color:#3A7CA555}
+.lbl{font-size:12px;color:#64748b;line-height:1.5;margin-top:3px}main .filters .chips,main .filters .chips.sizes{margin:0!important}
+main .card.item.sel{background:#E3F0F5;border-color:#1E4E5F;box-shadow:0 0 0 1px #1E4E5F}
+main .card.item:not(.sel){background:#FFFFFF;border:1px solid #E2E8F0}main .card.item{border-radius:14px}
+.clear{min-height:40px;padding:2px 14px;border-radius:999px;border:1px solid #3A7CA5;background:#fff;color:#1E4E5F;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -166,17 +173,17 @@ const field=(k,label,type)=>html`<label>${label}<input type=${type||"text"} valu
 return html`<div>
 <header><h1>شركة الخيمة</h1><p>لتجارة المواد الصحية وتأسيسات الماء والمجاري</p></header>
 <main class="w">
-<div class="filters"><div class="tabs">${TABS.map((t,i)=>btn(t,tab===i,()=>{setTab(i);setQ("");setSize("الكل")}))}</div>
+<div class="filters"><div class="lbl">القسم</div><div class="tabs">${TABS.map((t,i)=>btn(t,tab===i,()=>{setTab(i);setQ("");setSize("الكل")}))}</div>
 ${items&&!fail&&html`<div>
-${tab!==4&&brands.length>1&&html`<div><div class="chips">${brands.map(b=>btn(b,current===b,()=>setBrand({...brand,[tab]:b})))}</div></div>`}
+${tab!==4&&brands.length>1&&html`<div><div class="lbl">الماركة</div><div class="chips">${brands.map(b=>btn(b,current===b,()=>setBrand({...brand,[tab]:b})))}</div></div>`}
 <input aria-label="بحث" placeholder="اكتب اسم المادة للبحث..." value=${q} onChange=${e=>setQ(e.target.value)}/>
-${SIZES[tab]&&html`<div class="chips sizes">${["الكل",...SIZES[tab]].map(v=>btn(v==="الكل"?v:v+" "+UNIT[tab],size===v,()=>setSize(v)))}</div>`}
+${SIZES[tab]&&html`<div><div class="lbl">القياس</div><div class="chips sizes">${["الكل",...SIZES[tab]].map(v=>btn(v==="الكل"?v:v+" "+UNIT[tab],size===v,()=>setSize(v)))}</div></div>`}
 </div>`}
 </div>
 ${fail?html`<div class="card" role="alert"><b>تعذّر تحميل القائمة</b><p dir="auto">${fail}</p><button class="wide" onClick=${loadItems}>إعادة المحاولة</button></div>`
 :!items?html`<div class="card" role="status" style=${{textAlign:"center",padding:28}}><div class="spin"></div>جاري تحميل قائمة مواد شركة الخيمة...</div>`
 :html`<div>
-<div class="row head"><h2>المواد</h2><button class="link" onClick=${()=>setModal("reset")}>تصفير القائمة</button></div>
+<div class="row head"><h2>المواد</h2><button class="clear" onClick=${()=>setModal("reset")}>مسح الاختيارات</button></div>
 ${shown.map(i=>{const n=cart[i.id]||0;return html`<div key=${i.id} class=${n?"card item sel":"card item"}>
  <div class="txt"><b>${i.name}</b><div class="price">${money(i.price)}</div></div>
  <div class="q"><button aria-label=${"إنقاص "+i.name} onClick=${()=>set(i.id,n-1)}>−</button>
@@ -187,7 +194,7 @@ ${!shown.length&&html`<div class="card">${inTab.length?"لا توجد مادة �
 </main>
 <div class=${order.length?"bar show":"bar"}><div class="w row"><div aria-live="polite"><div>عدد المواد: <b>${order.length}</b></div><b>${money(sum)}</b></div><button class="go" onClick=${()=>setModal("review")}>التالي: إرسال الطلب ⬅️</button></div></div>
 ${modal&&html`<div class="modal"><div role="dialog" aria-modal="true" class=${modal==="review"||modal==="info"?"full "+modal:""}>
-${modal==="reset"?html`<h2>هل تريد تصفير كل الكميات؟</h2><button class="wide del" onClick=${()=>{setCart({});close()}}>نعم، صفّر القائمة</button><button class="wide" onClick=${close}>لا، رجوع</button>`
+${modal==="reset"?html`<h2>هل أنت متأكد من مسح جميع المواد المختارة؟</h2><button class="wide go" onClick=${()=>{setCart({});close()}}>موافق</button><button class="wide" onClick=${close}>إلغاء</button>`
 :modal==="review"?html`<button class="small" onClick=${close}>رجوع للمواد</button><h2>راجع قائمتك</h2>
  <div class="list">${order.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand}، العدد ${l.qty}</div><div>${money(l.total)}</div></div><button class="del" onClick=${()=>set(l.id,0)}>حذف</button></div>`)}
  ${!order.length&&html`<div class="card">لم تختر أي مادة بعد. ارجع وأضف المواد.</div>`}</div>
