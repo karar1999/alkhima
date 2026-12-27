@@ -57,6 +57,10 @@ main .filters{padding:5px 8px 7px;margin-bottom:6px}main .filters button:not(.on
 main .card.item.sel{background:#E3F0F5;border-color:#1E4E5F;box-shadow:0 0 0 1px #1E4E5F}
 main .card.item:not(.sel){background:#FFFFFF;border:1px solid #E2E8F0}main .card.item{border-radius:14px}
 .clear{min-height:40px;padding:2px 14px;border-radius:999px;border:1px solid #3A7CA5;background:#fff;color:#1E4E5F;font-size:.9rem}
+main .est{margin:0 0 8px;min-height:50px;border-radius:14px}
+.pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.pills button{flex:1 0 auto;min-height:44px;border-radius:999px;padding:2px 14px}
+.chk{display:flex;align-items:center;gap:10px;margin:0;min-height:36px}.chk input{width:26px;height:26px;flex:none;accent-color:#1E4E5F}
+.miss{color:#b42318;font-size:.95rem}
 </style>
 </head>
 <body>
@@ -117,6 +121,64 @@ function fits(it,v){
 const EMPTY={name:"",phone:"",address:"",notes:""};
 const saved=()=>{try{return {...EMPTY,...JSON.parse(localStorage.getItem("khayma-customer"))}}catch(e){return EMPTY}};
 
+// ===== حاسبة التخمين: عدّل المعادلات هنا =====
+// كل سطر: [اسم المادة، كلمات البحث، القياس، الكمية، كلمات مستبعدة]
+// k معامل المساحة، b حمامات، m مطابخ، w نقاط الماء
+const K={100:1,150:1.4,200:1.8,250:2.3},FIT=/سن|داخلي|خارجي|ادبتر|ادابتر/;
+function recipe(t,{area,bath:b,kit:m,ac,gas,man}){
+ const k=K[area],w=b+m*0.6;
+ if(t===0)return[["بواري 25",/بوري|بواري/,"25",6*k+2*w],["بواري 32",/بوري|بواري/,"32",4*k],["عكوس 25",/عكس/,"25",12*w+6*k,FIT],["عكوس 32",/عكس/,"32",4*k,FIT],["تقاسيم 25",/تقسيم/,"25",4*w+2*k,FIT],["تقاسيم 32",/تقسيم/,"32",2*k,FIT],["عكس سن",/عكس.*(سن|داخلي)/,0,5*b+2*m],["أدبترات",/ادا?بتر/,0,3*b+2*m]];
+ if(t===1)return[["بواري 4 انج",/بوري|بواري/,"4",2*k+b],["بواري 2 انج",/بوري|بواري/,"2",2*k+w],["عكوس 4 انج",/عكس/,"4",3*b+2*k],["عكوس 2 انج",/عكس/,"2",6*w],["تقاسيم 4 انج",/تقسيم/,"4",2*b],["تقاسيم 2 انج",/تقسيم/,"2",2*w],["كليات",/(^| )(كلي|قلي|كلله)|سيفون ارضي/,0,b+m],["تانجيت",/تانجيت|تانكيت|تنكيت|صمغ/,0,k+b/2]];
+ if(t===3)return[["بواري التقطير",/بوري|بواري/,0,3*ac],["عكوس",/عكس/,0,4*ac],["تقاسيم",/تقسيم/,0,ac-1],["تانجيت",/تانجيت|تانكيت|تنكيت|صمغ/,0,ac/3]];
+ if(t===2)return[["بواري الغاز",/بوري|بواري|انبوب|صونده/,0,3*gas],["عكوس",/عكس/,0,3*gas],["تقاسيم",/تقسيم/,0,gas-1],["أقفال",/قفل|كاك|محبس|سكر/,0,gas+1]];
+ return[["المناهيل",/منهول|منهوله|مناهيل|حوض/,"400",man,/غطا|قبغ/]];
+}
+function estimate(items,sel,brands,form){
+ return [0,1,3,2,4].filter(t=>sel[t]).map(t=>{
+  const pool=items.filter(i=>i.tab===t&&(t===4||i.brand===brands[t])),rows=[],missing=[];
+  recipe(t,form).forEach(([label,re,v,q,ex])=>{
+   const qty=Math.ceil(q-1e-9);if(qty<=0)return;
+   let c=pool.filter(i=>re.test(norm(i.name))&&!(ex&&ex.test(norm(i.name))));
+   if(v){const f=c.filter(i=>fits(i,v));c=f.length||t!==4?f:c}
+   // الأبسط أولاً: غير المشترك ثم أقصر اسم
+   c.sort((a,z)=>/[*×]/.test(a.name)-/[*×]/.test(z.name)||a.name.length-z.name.length);
+   c.length?rows.push({...c[0],qty}):missing.push(label);
+  });
+  return{t,rows,missing};
+ });
+}
+function Calc({items,close,move}){
+ const [sel,setSel]=useState({}),[br,setBr]=useState({}),[res,setRes]=useState(null),[err,setErr]=useState("");
+ const [form,setForm]=useState({area:100,bath:1,kit:1,ac:1,gas:1,man:1});
+ const brandsOf=t=>[...new Set(items.filter(i=>i.tab===t).map(i=>i.brand))];
+ const pill=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
+ const nums=(key,title,max)=>html`<div><h2>${title}</h2><div class="pills">${Array.from({length:max},(_,i)=>pill(i+1,form[key]===i+1,()=>setForm({...form,[key]:i+1})))}</div></div>`;
+ function run(){
+  const chosen=Object.keys(sel).filter(t=>sel[t]);
+  if(!chosen.length)return setErr("اختر قسماً واحداً على الأقل.");
+  if(chosen.some(t=>[0,1,3].includes(+t)&&!br[t]))return setErr("اختر الماركة لكل قسم فعّلته.");
+  setErr("");
+  const brands={...br,2:br[2]||brandsOf(2).find(b=>norm(b).includes("قياسي"))||brandsOf(2)[0]};
+  setRes(estimate(items,sel,brands,form));
+ }
+ const all=res?res.flatMap(r=>r.rows):[],total=all.reduce((a,l)=>a+l.price*l.qty,0);
+ if(res)return html`<div><button class="small" onClick=${()=>setRes(null)}>تعديل الاختيارات</button>
+  ${res.map(r=>html`<div key=${r.t}><h2>${TABS[r.t]}</h2>
+   ${r.rows.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand}، ${l.qty} × ${money(l.price)}</div></div><b>${money(l.price*l.qty)}</b></div>`)}
+   ${r.missing.length>0&&html`<p class="miss">غير محسوبة (لم نجدها): ${r.missing.join("، ")}</p>`}</div>`)}
+  <h2>المجموع الكلي التقديري: ${money(total)}</h2>
+  <p>هذا الكشف تخميني تقريبي قابل للزيادة أو النقصان حسب خريطة البناء</p>
+  <button class="green" disabled=${!all.length} onClick=${()=>move(all)}>نقل كل المواد للسلة للتعديل والطلب</button>
+  <button class="wide" onClick=${close}>إغلاق</button></div>`;
+ return html`<div><button class="small" onClick=${close}>إغلاق</button><h2>اختر الأقسام</h2>
+  ${[0,1,3,2,4].map(t=>html`<div class="card" key=${t}><label class="chk"><input type="checkbox" checked=${!!sel[t]} onChange=${e=>setSel({...sel,[t]:e.target.checked})}/> ${TABS[t]}</label>
+   ${sel[t]&&[0,1,3].includes(t)&&html`<div class="pills">${brandsOf(t).map(b=>pill(b,br[t]===b,()=>setBr({...br,[t]:b})))}</div>`}</div>`)}
+  <h2>مساحة البناء</h2><div class="pills">${[100,150,200,250].map(a=>pill(a===250?"250 م² فأكثر":a+" م²",form.area===a,()=>setForm({...form,area:a})))}</div>
+  ${(sel[0]||sel[1])&&html`<div>${nums("bath","عدد الحمامات",5)}${nums("kit","عدد المطابخ",3)}</div>`}
+  ${sel[3]&&nums("ac","عدد السبالت",8)}${sel[2]&&nums("gas","عدد نقاط الغاز",4)}${sel[4]&&nums("man","عدد المناهيل",8)}
+  ${err&&html`<p role="alert" class="miss">${err}</p>`}
+  <button class="green" onClick=${run}>احسب الكشف التقديري الشامل</button></div>`;
+}
 function App(){
 const [tab,setTab]=useState(0),[brand,setBrand]=useState({}),[cart,setCart]=useState({});
 const [items,setItems]=useState(null),[fail,setFail]=useState("");
@@ -183,7 +245,7 @@ ${SIZES[tab]&&html`<div><div class="lbl">القياس</div><div class="chips siz
 ${fail?html`<div class="card" role="alert"><b>تعذّر تحميل القائمة</b><p dir="auto">${fail}</p><button class="wide" onClick=${loadItems}>إعادة المحاولة</button></div>`
 :!items?html`<div class="card" role="status" style=${{textAlign:"center",padding:28}}><div class="spin"></div>جاري تحميل قائمة مواد شركة الخيمة...</div>`
 :html`<div>
-<div class="row head"><h2>المواد</h2><button class="clear" onClick=${()=>setModal("reset")}>مسح الاختيارات</button></div>
+<div class="row head"><h2>المواد</h2><div style=${{display:"flex",gap:6}}><button class="clear" onClick=${()=>setModal("est")}>🧮 تخمين الكميات</button><button class="clear" onClick=${()=>setModal("reset")}>مسح الاختيارات</button></div></div>
 ${shown.map(i=>{const n=cart[i.id]||0;return html`<div key=${i.id} class=${n?"card item sel":"card item"}>
  <div class="txt"><b>${i.name}</b><div class="price">${money(i.price)}</div></div>
  <div class="q"><button aria-label=${"إنقاص "+i.name} onClick=${()=>set(i.id,n-1)}>−</button>
@@ -194,7 +256,8 @@ ${!shown.length&&html`<div class="card">${inTab.length?"لا توجد مادة �
 </main>
 <div class=${order.length?"bar show":"bar"}><div class="w row"><div aria-live="polite"><div>عدد المواد: <b>${order.length}</b></div><b>${money(sum)}</b></div><button class="go" onClick=${()=>setModal("review")}>التالي: إرسال الطلب ⬅️</button></div></div>
 ${modal&&html`<div class="modal"><div role="dialog" aria-modal="true" class=${modal==="review"||modal==="info"?"full "+modal:""}>
-${modal==="reset"?html`<h2>هل أنت متأكد من مسح جميع المواد المختارة؟</h2><button class="wide go" onClick=${()=>{setCart({});close()}}>موافق</button><button class="wide" onClick=${close}>إلغاء</button>`
+${modal==="est"?html`<${Calc} items=${all} close=${close} move=${rows=>{setCart(c=>{const n={...c};rows.forEach(l=>n[l.id]=l.qty);return n});setModal("review")}}/>`
+:modal==="reset"?html`<h2>هل أنت متأكد من مسح جميع المواد المختارة؟</h2><button class="wide go" onClick=${()=>{setCart({});close()}}>موافق</button><button class="wide" onClick=${close}>إلغاء</button>`
 :modal==="review"?html`<button class="small" onClick=${close}>رجوع للمواد</button><h2>راجع قائمتك</h2>
  <div class="list">${order.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand}، العدد ${l.qty}</div><div>${money(l.total)}</div></div><button class="del" onClick=${()=>set(l.id,0)}>حذف</button></div>`)}
  ${!order.length&&html`<div class="card">لم تختر أي مادة بعد. ارجع وأضف المواد.</div>`}</div>
