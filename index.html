@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1E4E5F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <title>شركة الخيمة</title>
 <meta name="claude:search" content="تطبيق عربي لشركة مواد صحية وتأسيسات ماء ومجاري. يختار الزبون نوع المشروع والماركة، ويجمع المواد بالدينار العراقي، ويرسل الطلب عبر واتساب.">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -126,6 +129,10 @@ function fits(it,v){
 const EMPTY={name:"",phone:"",address:"",notes:""};
 const saved=()=>{try{return {...EMPTY,...JSON.parse(localStorage.getItem("khayma-customer"))}}catch(e){return EMPTY}};
 const savedLists=()=>{try{return JSON.parse(localStorage.getItem("khayma-lists"))||[]}catch(e){return[]}};
+const CACHE_KEY="khayma-items-cache";
+const cachedItems=()=>{try{const d=JSON.parse(localStorage.getItem(CACHE_KEY));return Array.isArray(d)&&d.length?d:null}catch(e){return null}};
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const isStandalone=()=>window.matchMedia?.("(display-mode: standalone)").matches||navigator.standalone===true;
 
 // ===== البحث الذكي بلهجة السوق العراقي =====
 const n2=v=>norm(v).replace(/ة/g,"ه").replace(/ى/g,"ي");
@@ -326,32 +333,68 @@ async function read(e){
 }
 function App(){
 const [tab,setTab]=useState(0),[brand,setBrand]=useState({}),[cart,setCart]=useState({});
-const [items,setItems]=useState(null),[fail,setFail]=useState("");
-function loadItems(){
- setFail("");setItems(null);
+const [items,setItems]=useState(cachedItems),[fail,setFail]=useState("");
+function loadItems(bg){
+ if(!bg){setFail("");setItems(null)}
  fetch(CONFIG.hook)
   .then(res=>{if(!res.ok)throw new Error("HTTP "+res.status);return res.text()})
   .then(body=>{let data;try{data=JSON.parse(body)}catch(e){throw new Error("الرد ليس JSON: "+body.replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,200))}
    if(data&&data.error)throw new Error(data.error);
-   const {out,bad}=parse(data);if(bad.length)console.warn("صفوف لم تُقبل",bad);setItems(out)})
-  .catch(e=>setFail(e.name+": "+e.message));
+   const {out,bad}=parse(data);if(bad.length)console.warn("صفوف لم تُقبل",bad);
+   try{localStorage.setItem(CACHE_KEY,JSON.stringify(out))}catch(e){}
+   setFail("");setItems(out)})
+  .catch(e=>{if(!bg)setFail(e.name+": "+e.message)});
 }
-useEffect(()=>{loadItems()},[]);
+useEffect(()=>{loadItems(!!items)},[]);
 const [q,setQ]=useState(""),[size,setSize]=useState("الكل"),[f,setF]=useState(saved);
 const [unsure,setUnsure]=useState([]),[scanMsg,setScanMsg]=useState(""),[modal,setModal]=useState(null),[err,setErr]=useState(""),[note,setNote]=useState("");
 const [swap,setSwap]=useState(null),[swapAll,setSwapAll]=useState(false);
 const [lists,setLists]=useState(savedLists),[listName,setListName]=useState(""),[listErr,setListErr]=useState("");
+const [shareMsg,setShareMsg]=useState("");
+const [installPrompt,setInstallPrompt]=useState(null),[installed,setInstalled]=useState(isStandalone);
+const [topBtn,setTopBtn]=useState(false);
 useEffect(()=>{try{localStorage.setItem("khayma-customer",JSON.stringify(f))}catch(e){}},[f]);
 useEffect(()=>{try{localStorage.setItem("khayma-lists",JSON.stringify(lists))}catch(e){}},[lists]);
+useEffect(()=>{
+ if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+ const onPrompt=e=>{e.preventDefault();setInstallPrompt(e)};
+ const onInstalled=()=>{setInstalled(true);setInstallPrompt(null)};
+ const onScroll=()=>setTopBtn(window.scrollY>300);
+ window.addEventListener("beforeinstallprompt",onPrompt);
+ window.addEventListener("appinstalled",onInstalled);
+ window.addEventListener("scroll",onScroll,{passive:true});
+ return()=>{window.removeEventListener("beforeinstallprompt",onPrompt);window.removeEventListener("appinstalled",onInstalled);window.removeEventListener("scroll",onScroll)};
+},[]);
 const all=items||[];
 const order=all.filter(i=>cart[i.id]>0).map(i=>({id:i.id,tab:i.tab,name:i.name,brand:i.brand,qty:cart[i.id],unit:i.price,total:i.price*cart[i.id]}));
 const sum=order.reduce((a,l)=>a+l.total,0);
+const tabQty=i=>order.filter(l=>l.tab===i).reduce((a,l)=>a+l.qty,0);
 const set=(id,n)=>setCart(c=>({...c,[id]:Math.min(9999,Math.max(0,n))}));
 const inTab=all.filter(i=>i.tab===tab),brands=[...new Set(inTab.map(i=>i.brand))];
 const current=brands.includes(brand[tab])?brand[tab]:brands[0];
 const shown=inTab.filter(i=>(tab===4||i.brand===current)&&matchSearch(i,q)&&(size==="الكل"||!SIZES[tab]||fits(i,size)));
-const btn=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
+const btn=(label,on,fn,k)=>html`<button key=${k||label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
 const close=()=>{setScanMsg("");setSwap(null);setSwapAll(false);setListName("");setListErr("");setModal(null);setErr("");setNote("")};
+async function installApp(){
+ if(installPrompt){
+  installPrompt.prompt();
+  const r=await installPrompt.userChoice.catch(()=>null);
+  if(r&&r.outcome==="accepted")setInstalled(true);
+  setInstallPrompt(null);
+ }else if(isIOS){
+  alert("لتثبيت التطبيق على شاشتك: اضغط زر المشاركة ⬆️ بالأسفل ثم اختر (إضافة إلى الشاشة الرئيسية)");
+ }else{
+  alert("لتثبيت التطبيق: اضغط قائمة المتصفح (⋮) ثم اختر (تثبيت التطبيق) أو (إضافة إلى الشاشة الرئيسية)");
+ }
+}
+function shareApp(){
+ const url=location.href,title="شركة الخيمة",msg="شركة الخيمة - لتجارة المواد الصحية وتأسيسات الماء والمجاري";
+ const copied=()=>{setShareMsg("تم نسخ رابط التطبيق");setTimeout(()=>setShareMsg(""),2500)};
+ const copyUrl=()=>{const a=document.createElement("textarea");a.value=url;document.body.appendChild(a);a.select();try{document.execCommand("copy");copied()}catch(e){}a.remove()};
+ const fallback=()=>{navigator.clipboard?navigator.clipboard.writeText(url).then(copied,copyUrl):copyUrl()};
+ if(navigator.share)navigator.share({title,text:msg,url}).catch(e=>{if(e&&e.name!=="AbortError")fallback()});
+ else fallback();
+}
 const UNIT_STOP=/^(ملم|انج|انش|سم|متر|مم|pn\d*|mm|inch)$/;
 function similarItems(l,showAll){
  const same=all.filter(i=>i.id!==l.id&&i.tab===l.tab&&(l.tab===4||i.brand===l.brand));
@@ -464,16 +507,16 @@ const field=(k,label,type)=>html`<label>${label}<input type=${type||"text"} valu
 const complements=modal==="review"?getComplements():[];
 
 return html`<div>
-<header><h1>شركة الخيمة</h1><p>لتجارة المواد الصحية وتأسيسات الماء والمجاري</p></header>
+<header><div class="w row"><div style=${{textAlign:"right",minWidth:0}}><h1>شركة الخيمة</h1><p>لتجارة المواد الصحية وتأسيسات الماء والمجاري</p></div><div style=${{display:"flex",gap:6,flexShrink:0}}>${!installed&&html`<button onClick=${installApp} style=${{minHeight:36,padding:"4px 10px",fontSize:".82rem",borderRadius:999,background:"#3A7CA5",border:"1px solid #ffffff44",color:"#fff",whiteSpace:"nowrap"}}>📲 تثبيت</button>`}<button onClick=${shareApp} style=${{minHeight:36,padding:"4px 10px",fontSize:".82rem",borderRadius:999,background:"#3A7CA5",border:"1px solid #ffffff44",color:"#fff",whiteSpace:"nowrap"}}>🔗 مشاركة</button></div></div>${shareMsg&&html`<div role="status" style=${{fontSize:".8rem",color:"#dbeafe",marginTop:2}}>${shareMsg}</div>`}</header>
 <main class="w">
-<div class="filters"><div class="lbl">القسم</div><div class="tabs">${TABS.map((t,i)=>btn(t,tab===i,()=>{setTab(i);setQ("");setSize("الكل")}))}</div>
+<div class="filters"><div class="lbl">القسم</div><div class="tabs">${TABS.map((t,i)=>{const c=tabQty(i);return btn(c?t+" ("+c+")":t,tab===i,()=>{setTab(i);setQ("");setSize("الكل")},t)})}</div>
 ${items&&!fail&&html`<div>
 ${tab!==4&&brands.length>1&&html`<div><div class="lbl">الماركة</div><div class="chips">${brands.map(b=>btn(b,current===b,()=>setBrand({...brand,[tab]:b})))}</div></div>`}
 <input aria-label="بحث" placeholder="اكتب اسم المادة للبحث..." value=${q} onChange=${e=>setQ(e.target.value)}/>
 ${SIZES[tab]&&html`<div><div class="lbl">القياس</div><div class="chips sizes">${["الكل",...SIZES[tab]].map(v=>btn(v==="الكل"?v:v+" "+UNIT[tab],size===v,()=>setSize(v)))}</div></div>`}
 </div>`}
 </div>
-${fail?html`<div class="card" role="alert"><b>تعذّر تحميل القائمة</b><p dir="auto">${fail}</p><button class="wide" onClick=${loadItems}>إعادة المحاولة</button></div>`
+${fail?html`<div class="card" role="alert"><b>تعذّر تحميل القائمة</b><p dir="auto">${fail}</p><button class="wide" onClick=${()=>loadItems(false)}>إعادة المحاولة</button></div>`
 :!items?html`<div class="card" role="status" style=${{textAlign:"center",padding:28}}><div class="spin"></div>جاري تحميل قائمة مواد شركة الخيمة...</div>`
 :html`<div>
 <div class="row head"><h2>المواد</h2><div style=${{display:"flex",flexWrap:"wrap",gap:6}}><button class="clear" onClick=${()=>setModal("est")}>🧮 تخمين الكميات</button><button class="clear" onClick=${()=>setModal("scan")}>📸 تصوير قائمة</button><button class="clear" onClick=${()=>setModal("lists")}>📋 قوائمي</button><button class="clear" onClick=${()=>setModal("reset")}>مسح الاختيارات</button></div></div>
@@ -485,6 +528,7 @@ ${shown.map(i=>{const n=cart[i.id]||0;return html`<div key=${i.id} class=${n?"ca
 ${!shown.length&&html`<div class="card">${inTab.length?"لا توجد مادة بهذا البحث. اضغط «الكل» أو امسح الكتابة.":"لا توجد مواد في هذا القسم حالياً."}</div>`}
 </div>`}
 </main>
+${topBtn&&!modal&&html`<button aria-label="الصعود للأعلى" onClick=${()=>window.scrollTo({top:0,behavior:"smooth"})} style=${{position:"fixed",left:14,bottom:order.length?"calc(94px + env(safe-area-inset-bottom,0px))":"calc(16px + env(safe-area-inset-bottom,0px))",width:44,height:44,minHeight:44,padding:0,borderRadius:"50%",background:"#1E4E5F",border:"2px solid #ffffffcc",color:"#fff",fontSize:"1.15rem",lineHeight:1,boxShadow:"0 2px 8px #0004",zIndex:8}}>⬆️</button>`}
 <div class=${order.length?"bar show":"bar"}><div class="w row"><div aria-live="polite"><div>عدد المواد: <b>${order.length}</b></div><b>${money(sum)}</b></div><button class="go" onClick=${()=>setModal("review")}>التالي: إرسال الطلب ⬅️</button></div></div>
 ${modal&&html`<div class="modal"><div role="dialog" aria-modal="true" class=${modal==="review"||modal==="info"?"full "+modal:""}>
 ${modal==="scan"?html`<${Scan} items=${all} close=${close} done=${(add,lost,more)=>{setUnsure(u=>[...u,...more]);setCart(c=>{const n={...c};for(const id in add)n[id]=Math.min(9999,(n[id]||0)+add[id]);return n});setScanMsg("قارن الأعداد بورقتك قبل الإرسال."+(lost?" لم نتمكن من إضافة "+lost+" مادة.":""));setModal("review")}}/>`
