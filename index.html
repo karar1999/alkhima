@@ -64,6 +64,8 @@ main .est{margin:0 0 8px;min-height:50px;border-radius:14px}
 .head{flex-wrap:wrap}.head>div{width:100%}main .head .clear{flex:1;padding:2px 4px;font-size:.82rem;white-space:nowrap}
 .pick{display:flex;align-items:center;justify-content:center;border-radius:12px;margin-top:14px;cursor:pointer;position:relative}
 .pick input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0}
+.warn{background:#FFF8E1;border:1px solid #F2D675;border-radius:14px;padding:10px;margin-top:6px}.warn .card>b{display:block}
+.opt{display:block;width:100%;margin-top:6px;text-align:right;line-height:1.4}.opt span{display:block;color:#1E4E5F;font-size:.9rem}.warn .small{margin-top:8px}
 </style>
 </head>
 <body>
@@ -243,17 +245,30 @@ async function read(e){
    const res=await fetch(CONFIG.hook,{method:"POST",signal:ctl.signal,body:JSON.stringify({action:"scanImage",selections:chosen.map(t=>({category:TABS[t],brand:brandFor(t)})),imageBase64,mimeType:"image/jpeg"})});
    if(!res.ok)throw new Error("HTTP "+res.status);
    const data=await res.json();
-   if(!Array.isArray(data.matched))throw new Error(data.error||"الرد لا يحتوي على قائمة matched.");
+   if(!Array.isArray(data.matched)&&!Array.isArray(data.uncertain))throw new Error(data.error||"الرد لا يحتوي على قائمة matched.");
+   const findBySid=id=>{
+    if(id==null||String(id).trim()==="")return null;
+    const same=items.filter(i=>chosen.includes(i.tab)&&i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()));
+    if(same.length)return same.find(i=>i.brand===brandFor(i.tab))||same[0];
+    return items.find(i=>i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()))||null;
+   };
+   const matched=Array.isArray(data.matched)?data.matched:[];
    const add={};let lost=0;
-   data.matched.forEach(m=>{
+   matched.forEach(m=>{
     // id في رد السكربت هو عمود id في ورقة المواد
-    const same=items.filter(i=>chosen.includes(i.tab)&&i.sid&&Number(i.sid)===Number(m.id));
+    const same=items.filter(i=>chosen.includes(i.tab)&&i.sid&&(Number(i.sid)===Number(m.id)||String(i.sid).trim()===String(m.id).trim()));
     const it=same.find(i=>i.brand===brandFor(i.tab))||same[0];
-    const n=Math.round(Number(latin(m.quantity)));
+    const n=Math.round(Number((latin(m.quantity??"").match(/\d+(\.\d+)?/)||[0])[0]));
     it&&n>0?add[it.id]=(add[it.id]||0)+n:lost++;
    });
-   if(!Object.keys(add).length)throw new Error(data.matched.length?"وصلت مواد لكن أرقامها (id) لا تطابق مواد الأقسام المختارة.":"لم نتعرف على أي مادة. صوّر الورقة بوضوح وإضاءة جيدة.");
-   done(add,lost);
+   const unsure=(Array.isArray(data.uncertain)?data.uncertain:[]).map((u,k)=>({
+    key:Date.now()+"-"+k,
+    text:String(u.rawText??"").trim(),
+    qty:Math.max(0,Math.round(Number((latin(u.quantity??"").match(/\d+(\.\d+)?/)||[0])[0])))||0,
+    options:[...new Set((Array.isArray(u.suggestionIds)?u.suggestionIds:[]).map(findBySid).filter(Boolean))]
+   }));
+   if(!Object.keys(add).length&&!unsure.length)throw new Error(matched.length?"وصلت مواد لكن أرقامها (id) لا تطابق مواد الأقسام المختارة.":"لم نتعرف على أي مادة. صوّر الورقة بوضوح وإضاءة جيدة.");
+   done(add,lost,unsure);
   }catch(x){setErr(x.name==="AbortError"?"استغرقت القراءة وقتاً طويلاً، حاول مرة أخرى.":x.message);setBusy(false)}
   finally{clearTimeout(timer)}
  }
@@ -280,7 +295,8 @@ function loadItems(){
 }
 useEffect(()=>{loadItems()},[]);
 const [q,setQ]=useState(""),[size,setSize]=useState("الكل"),[f,setF]=useState(saved);
-const [scanMsg,setScanMsg]=useState(""),[modal,setModal]=useState(null),[err,setErr]=useState(""),[note,setNote]=useState("");
+const [unsure,setUnsure]=useState([]),[scanMsg,setScanMsg]=useState(""),[modal,setModal]=useState(null),[err,setErr]=useState(""),[note,setNote]=useState("");
+const [swap,setSwap]=useState(null),[swapAll,setSwapAll]=useState(false);
 useEffect(()=>{try{localStorage.setItem("khayma-customer",JSON.stringify(f))}catch(e){}},[f]);
 const all=items||[];
 const order=all.filter(i=>cart[i.id]>0).map(i=>({id:i.id,tab:i.tab,name:i.name,brand:i.brand,qty:cart[i.id],unit:i.price,total:i.price*cart[i.id]}));
@@ -290,7 +306,26 @@ const inTab=all.filter(i=>i.tab===tab),brands=[...new Set(inTab.map(i=>i.brand))
 const current=brands.includes(brand[tab])?brand[tab]:brands[0];
 const shown=inTab.filter(i=>(tab===4||i.brand===current)&&norm(i.name).includes(norm(q))&&(size==="الكل"||!SIZES[tab]||fits(i,size)));
 const btn=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
-const close=()=>{setScanMsg("");setModal(null);setErr("");setNote("")};
+const close=()=>{setScanMsg("");setSwap(null);setSwapAll(false);setModal(null);setErr("");setNote("")};
+const UNIT_STOP=/^(ملم|انج|انش|سم|متر|مم|pn\d*|mm|inch)$/;
+function similarItems(l,showAll){
+ const same=all.filter(i=>i.id!==l.id&&i.tab===l.tab&&(l.tab===4||i.brand===l.brand));
+ if(showAll)return same;
+ const tok=s=>n2(s).replace(/[^\u0621-\u064Aa-z0-9\s]/g," ").split(/\s+/).filter(w=>w.length>1&&!/^\d+$/.test(w)&&!UNIT_STOP.test(w));
+ const base=tok(l.name),groups=[PIPE,ELB,TEE,THREAD,/قفل|محبس|صجم/,/مصغر|نقاص/,/كلي|قلي/,/كلين|clean/,/تانجيت|تانكيت|تنكيت|تانغيت/,/منهول/,/واشر/,/بوكس/,/تقطير/],src=n2(l.name);
+ const scored=same.map(i=>{
+  const t=n2(i.name),words=tok(i.name);let s=0;
+  base.forEach(w=>{if(words.includes(w))s+=10;else if(w.length>=3&&words.some(x=>x.slice(0,3)===w.slice(0,3)))s+=5});
+  groups.forEach(g=>{if(g.test(src)&&g.test(t))s+=6});
+  return{item:i,s};
+ }).sort((a,b)=>b.s-a.s||a.item.name.length-b.item.name.length);
+ const sim=scored.filter(x=>x.s>0).map(x=>x.item);
+ return sim.length?sim:same;
+}
+function replaceItem(oldLine,newItem){
+ setCart(c=>{const n={...c};delete n[oldLine.id];n[newItem.id]=Math.min(9999,(n[newItem.id]||0)+oldLine.qty);return n});
+ setSwap(null);setSwapAll(false);
+}
 const text=()=>{
  const groups={};
  order.forEach(l=>{const g=l.tab===4?TABS[4]:TABS[l.tab]+" - "+l.brand;(groups[g]=groups[g]||[]).push("- "+l.name+" | العدد: "+l.qty)});
@@ -343,13 +378,35 @@ ${!shown.length&&html`<div class="card">${inTab.length?"لا توجد مادة �
 </main>
 <div class=${order.length?"bar show":"bar"}><div class="w row"><div aria-live="polite"><div>عدد المواد: <b>${order.length}</b></div><b>${money(sum)}</b></div><button class="go" onClick=${()=>setModal("review")}>التالي: إرسال الطلب ⬅️</button></div></div>
 ${modal&&html`<div class="modal"><div role="dialog" aria-modal="true" class=${modal==="review"||modal==="info"?"full "+modal:""}>
-${modal==="scan"?html`<${Scan} items=${all} close=${close} done=${(add,lost)=>{setCart(c=>{const n={...c};for(const id in add)n[id]=Math.min(9999,(n[id]||0)+add[id]);return n});setScanMsg("قارن الأعداد بورقتك قبل الإرسال."+(lost?" لم نتمكن من إضافة "+lost+" مادة.":""));setModal("review")}}/>`
+${modal==="scan"?html`<${Scan} items=${all} close=${close} done=${(add,lost,more)=>{setUnsure(u=>[...u,...more]);setCart(c=>{const n={...c};for(const id in add)n[id]=Math.min(9999,(n[id]||0)+add[id]);return n});setScanMsg("قارن الأعداد بورقتك قبل الإرسال."+(lost?" لم نتمكن من إضافة "+lost+" مادة.":""));setModal("review")}}/>`
 :modal==="est"?html`<${Calc} items=${all} close=${close} move=${rows=>{setCart(c=>{const n={...c};const add={};rows.forEach(l=>add[l.id]=(add[l.id]||0)+l.qty);return Object.assign(n,add)});setModal("review")}}/>`
-:modal==="reset"?html`<h2>هل أنت متأكد من مسح جميع المواد المختارة؟</h2><button class="wide go" onClick=${()=>{setCart({});close()}}>موافق</button><button class="wide" onClick=${close}>إلغاء</button>`
+:modal==="reset"?html`<h2>هل أنت متأكد من مسح جميع المواد المختارة؟</h2><button class="wide go" onClick=${()=>{setCart({});setUnsure([]);close()}}>موافق</button><button class="wide" onClick=${close}>إلغاء</button>`
 :modal==="review"?html`<button class="small" onClick=${close}>رجوع للمواد</button><h2>راجع قائمتك</h2>${scanMsg&&html`<p class="miss" role="status">${scanMsg}</p>`}
- <div class="list">${order.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand}، العدد ${l.qty}</div><div>${money(l.total)}</div></div><button class="del" onClick=${()=>set(l.id,0)}>حذف</button></div>`)}
+ <div class="list">${unsure.length>0&&html`<div class="warn"><b>⚠️ فقرات تحتاج تأكيدك (اختر المادة الصحيحة):</b>
+  ${unsure.map(u=>{const drop=()=>setUnsure(a=>a.filter(x=>x.key!==u.key));return html`<div class="card" key=${u.key}>
+   <b dir="auto">${u.text||"نص غير مقروء"}</b><div>${u.qty?"العدد: "+u.qty:"العدد غير واضح، سيضاف 1"}</div>
+   ${u.options.map(i=>html`<button class="opt" key=${i.id} onClick=${()=>{setCart(c=>({...c,[i.id]:Math.min(9999,(c[i.id]||0)+(u.qty||1))}));drop()}}>${i.name}<span>${i.brand}، ${money(i.price)}</span></button>`)}
+   ${!u.options.length&&html`<p class="miss">لا يوجد اقتراح مطابق، أضفها يدوياً من القائمة.</p>`}
+   <button class="small" onClick=${drop}>تجاهل</button></div>`})}</div>`}
+ ${order.map(l=>{const open=swap===l.id,alts=open?similarItems(l,swapAll):[],allSame=open?all.filter(i=>i.id!==l.id&&i.tab===l.tab&&(l.tab===4||i.brand===l.brand)):[];return html`<div class="card" key=${l.id}>
+  <div class="row"><div><b>${l.name}</b><div>${l.brand}، العدد ${l.qty}</div><div>${money(l.total)}</div></div>
+   <div style=${{display:"flex",flexDirection:"column",gap:6,flexShrink:0}}>
+    <button class=${open?"small on":"small"} style=${{alignSelf:"stretch"}} onClick=${()=>{setSwap(open?null:l.id);setSwapAll(false)}}>تغيير الصنف</button>
+    <button class="del small" style=${{alignSelf:"stretch"}} onClick=${()=>{if(open)setSwap(null);set(l.id,0)}}>حذف</button>
+   </div>
+  </div>
+  ${open&&html`<div class="warn" style=${{marginTop:8}}><b>اختر البديل (${l.tab===4?TABS[4]:TABS[l.tab]+" - "+l.brand}):</b>
+   ${alts.map(i=>html`<button class="opt" key=${i.id} onClick=${()=>replaceItem(l,i)}>${i.name}<span>${i.brand}، ${money(i.price)}</span></button>`)}
+   ${!alts.length&&html`<p class="miss">لا توجد أصناف أخرى في نفس القسم والماركة.</p>`}
+   <div style=${{display:"flex",flexWrap:"wrap",gap:6,marginTop:8}}>
+    ${allSame.length>alts.length&&!swapAll&&html`<button class="small" style=${{marginTop:0}} onClick=${()=>setSwapAll(true)}>عرض كل الأصناف (${allSame.length})</button>`}
+    ${swapAll&&html`<button class="small" style=${{marginTop:0}} onClick=${()=>setSwapAll(false)}>المشابهة فقط</button>`}
+    <button class="small" style=${{marginTop:0}} onClick=${()=>{setSwap(null);setSwapAll(false)}}>إلغاء</button>
+   </div>
+  </div>`}
+ </div>`})}
  ${!order.length&&html`<div class="card">لم تختر أي مادة بعد. ارجع وأضف المواد.</div>`}</div>
- <div class="foot"><h2>المجموع: ${money(sum)}</h2><button class="go wide" disabled=${!order.length} style=${{opacity:order.length?1:.5}} onClick=${()=>setModal("info")}>تأكيد القائمة والمتابعة ⬅️</button></div>`
+ <div class="foot"><h2>المجموع: ${money(sum)}</h2><button class="go wide" disabled=${!order.length} style=${{opacity:order.length?1:.5}} onClick=${()=>{setSwap(null);setSwapAll(false);setModal("info")}}>تأكيد القائمة والمتابعة ⬅️</button></div>`
 :modal==="info"?html`<button class="small" onClick=${()=>{setErr("");setNote("");setModal("review")}}>رجوع للقائمة</button>
  ${field("name","الاسم (مطلوب)")}${field("phone","رقم الهاتف (مطلوب)","tel")}${field("address","العنوان (اختياري)")}
  <label>ملاحظات إضافية (اختياري)<textarea rows="1" value=${f.notes} onChange=${e=>setF({...f,notes:e.target.value})}></textarea></label>
