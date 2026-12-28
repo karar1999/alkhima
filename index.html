@@ -217,11 +217,11 @@ function Calc({items,close,move}){
   ${err&&html`<p role="alert" class="miss">${err}</p>`}
   <button class="green" onClick=${run}>احسب الكشف التقديري الشامل</button></div>`;
 }
-// تصغير الصورة إلى عرض 1200px وإرجاعها base64 بلا ترويسة
+// تصغير الصورة إلى عرض 800px وإرجاعها base64 بلا ترويسة
 const shrink=file=>new Promise((ok,no)=>{
  const img=new Image(),url=URL.createObjectURL(file);
- img.onload=()=>{const r=Math.min(1,1200/img.width),c=document.createElement("canvas");c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
-  const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.85).split(",")[1])};
+ img.onload=()=>{const r=Math.min(1,800/img.width),c=document.createElement("canvas");c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
+  const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.7).split(",")[1])};
  img.onerror=()=>{URL.revokeObjectURL(url);no(new Error("تعذّرت قراءة الصورة، جرّب صورة أخرى."))};
  img.src=url;
 });
