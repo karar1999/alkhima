@@ -125,29 +125,60 @@ const EMPTY={name:"",phone:"",address:"",notes:""};
 const saved=()=>{try{return {...EMPTY,...JSON.parse(localStorage.getItem("khayma-customer"))}}catch(e){return EMPTY}};
 
 // ===== حاسبة التخمين: عدّل المعادلات هنا =====
-// كل سطر: [اسم المادة، كلمات البحث، القياس، الكمية، كلمات مستبعدة]
-// k معامل المساحة، b حمامات، m مطابخ، w نقاط الماء
-const K={100:1,150:1.4,200:1.8,250:2.3},FIT=/سن|داخلي|خارجي|ادبتر|ادابتر/;
-function recipe(t,{area,bath:b,kit:m,ac,gas,man}){
- const k=K[area],w=b+m*0.6;
- if(t===0)return[["بواري 25",/بوري|بواري/,"25",6*k+2*w],["بواري 32",/بوري|بواري/,"32",4*k],["عكوس 25",/عكس/,"25",12*w+6*k,FIT],["عكوس 32",/عكس/,"32",4*k,FIT],["تقاسيم 25",/تقسيم/,"25",4*w+2*k,FIT],["تقاسيم 32",/تقسيم/,"32",2*k,FIT],["عكس سن",/عكس.*(سن|داخلي)/,0,5*b+2*m],["أدبترات",/ادا?بتر/,0,3*b+2*m]];
- if(t===1)return[["بواري 4 انج",/بوري|بواري/,"4",2*k+b],["بواري 2 انج",/بوري|بواري/,"2",2*k+w],["عكوس 4 انج",/عكس/,"4",3*b+2*k],["عكوس 2 انج",/عكس/,"2",6*w],["تقاسيم 4 انج",/تقسيم/,"4",2*b],["تقاسيم 2 انج",/تقسيم/,"2",2*w],["كليات",/(^| )(كلي|قلي|كلله)|سيفون ارضي/,0,b+m],["تانجيت",/تانجيت|تانكيت|تنكيت|صمغ/,0,k+b/2]];
- if(t===3)return[["بواري التقطير",/بوري|بواري/,0,3*ac],["عكوس",/عكس/,0,4*ac],["تقاسيم",/تقسيم/,0,ac-1],["تانجيت",/تانجيت|تانكيت|تنكيت|صمغ/,0,ac/3]];
- if(t===2)return[["بواري الغاز",/بوري|بواري|انبوب|صونده/,0,3*gas],["عكوس",/عكس/,0,3*gas],["تقاسيم",/تقسيم/,0,gas-1],["أقفال",/قفل|كاك|محبس|سكر/,0,gas+1]];
- return[["المناهيل",/منهول|منهوله|مناهيل|حوض/,"400",man,/غطا|قبغ/]];
+const n2=v=>norm(v).replace(/ة/g,"ه").replace(/ى/g,"ي");
+const PIPE=/بوري|بواري/,ELB=/عكس|عكوس/,TEE=/تقسيم|تقاسيم/,THREAD=/سن|داخلي|خارجي|ادبتر|ادابتر|مصغر/,NOTPIPE=/عكس|تقسيم/,HALF=/1\/2|½/;
+// R(الاسم، الكمية، كلمات لازمة، {size: قياس بالترتيب, not: مستبعد, pref: مفضّل})
+const R=(label,q,has,o={})=>({label,q,has,...o});
+function recipe(t,{area,bath:B,kit:K,ac:S,gas:G,man:M}){
+ if(t===0)return[
+  R("بوري 32 ملم",Math.ceil(area/25)+B*2,[PIPE],{size:["32"],not:NOTPIPE}),
+  R("بوري 25 ملم",B*6+K*4+2,[PIPE],{size:["25"],not:NOTPIPE}),
+  R("عكس فلات 25 ملم",B*10+K*6,[ELB],{size:["25"],not:THREAD,pref:[/فلات/]}),
+  R("عكس فلات 32 ملم",B*3+4,[ELB],{size:["32"],not:THREAD,pref:[/فلات/]}),
+  R("عكس سن داخلي 25*1/2",B*6+K*3,[ELB,/سن/,/داخل/,/25/,HALF],{not:/خارج/}),
+  R("تقسيم فلات 25 ملم",B*4+K*2,[TEE],{size:["25"],not:THREAD,pref:[/فلات/]}),
+  R("ادبتر سن 25*1/2",B*3+K*2,[/ادا?بتر/,/25/,HALF]),
+  R("قفل 25 ملم",B+K+1,[/قفل|واشر|صجم/],{size:["25"],not:/منهول/}),
+  R("قفل 32 ملم",2,[/قفل|واشر|صجم/],{size:["32"],not:/منهول/}),
+  R("مصغرة 32*25",B+K+2,[/مصغر|نقاص/,/32/,/25/])];
+ if(t===1){const cl=/كلين|clean/;return[
+  R("بوري 4 انج",Math.ceil(area/20)+B*2,[PIPE],{size:["4"],not:NOTPIPE}),
+  R("بوري 3 انج",B*2+K*2,[PIPE],{size:["3"],not:NOTPIPE}),
+  R("بوري 2 انج",B*2+K*2,[PIPE],{size:["2"],not:NOTPIPE}),
+  R("عكس عدل 4 انج",B*3+3,[ELB],{size:["4"],not:/مفتوح|45/,pref:[/عدل/]}),
+  R("عكس مفتوح 4 انج",B*3+2,[ELB,/مفتوح|45/],{size:["4"]}),
+  R("تقسيم واي 4 انج",B+2,[TEE,/واي|y/],{size:["4"]}),
+  R("عكس عدل 3 انج",B*3+K*3,[ELB],{size:["3"],not:/مفتوح|45/,pref:[/عدل/]}),
+  R("عكس عدل 2 انج",B*3+K*3,[ELB],{size:["2"],not:/مفتوح|45/,pref:[/عدل/]}),
+  R("كلي 4 أو 3 انج",B+K,[/كلي|قلي/],{size:["4","3"],not:cl}),
+  R("كلين اوت 4 انج",2,[cl],{size:["4"]}),
+  R("تانجيت",Math.ceil((B+K)/2),[/تانجيت|تانكيت|تنكيت|تانغيت/],{pref:[/ربع|نصف/]})]}
+ if(t===3)return[
+  R("تقطير بوري",S*3,[PIPE],{not:NOTPIPE,pref:[/تقطير/]}),
+  R("تقطير عكس عدل",S*4,[ELB],{not:/مفتوح|45/,pref:[/تقطير/,/عدل/]}),
+  R("تقطير عكس مفتوح",S*2,[ELB,/مفتوح|45/],{pref:[/تقطير/]}),
+  R("بوكس سبلت",S,[/بوكس/])];
+ if(t===2)return[
+  R("غاز بوري",G*3,[PIPE],{not:NOTPIPE}),
+  R("غاز عكس فلات",G*4,[ELB],{not:THREAD,pref:[/فلات/]}),
+  R("غاز قفل براص",G,[/قفل|محبس|صجم/],{pref:[/براص/]})];
+ return[
+  R("منهول 400 ملم - 75 سم",M,[/منهول/,/(^|[^\d])400($|[^\d])/],{not:/واشر|غطا/,pref:[/75/,/بركه|متميز/]}),
+  R("واشر منهول 4 انج",M*2,[/واشر/],{pref:[/(^|[^\d])4($|[^\d])/]})];
+}
+function findItem(pool,r){
+ for(const v of r.size||[null]){
+  const c=pool.filter(i=>{const t=n2(i.name);return r.has.every(x=>x.test(t))&&!(r.not&&r.not.test(t))&&(!v||fits(i,v))});
+  const score=i=>(r.pref||[]).reduce((a,x,k)=>a+(x.test(n2(i.name+" "+i.brand))?10-k:0),0);
+  c.sort((a,z)=>score(z)-score(a)||a.name.length-z.name.length);
+  if(c.length)return c[0];
+ }
 }
 function estimate(items,sel,brands,form){
  return [0,1,3,2,4].filter(t=>sel[t]).map(t=>{
   const pool=items.filter(i=>i.tab===t&&(t===4||i.brand===brands[t])),rows=[],missing=[];
-  recipe(t,form).forEach(([label,re,v,q,ex])=>{
-   const qty=Math.ceil(q-1e-9);if(qty<=0)return;
-   let c=pool.filter(i=>re.test(norm(i.name))&&!(ex&&ex.test(norm(i.name))));
-   if(v){const f=c.filter(i=>fits(i,v));c=f.length||t!==4?f:c}
-   // الأبسط أولاً: غير المشترك ثم أقصر اسم
-   c.sort((a,z)=>/[*×]/.test(a.name)-/[*×]/.test(z.name)||a.name.length-z.name.length);
-   c.length?rows.push({...c[0],qty}):missing.push(label);
-  });
-  return{t,rows,missing};
+  recipe(t,form).forEach(r=>{const it=findItem(pool,r);it?rows.push({...it,key:r.label,qty:r.q}):missing.push(r.label+" (العدد "+r.q+")")});
+  return{t,brand:t===4?"":brands[t],rows,missing};
  });
 }
 function Calc({items,close,move}){
@@ -164,10 +195,12 @@ function Calc({items,close,move}){
   const brands={...br,2:br[2]||brandsOf(2).find(b=>norm(b).includes("قياسي"))||brandsOf(2)[0]};
   setRes(estimate(items,sel,brands,form));
  }
- const all=res?res.flatMap(r=>r.rows):[],total=all.reduce((a,l)=>a+l.price*l.qty,0);
+ const edit=(t,key,v)=>setRes(res.map(r=>r.t!==t?r:{...r,rows:r.rows.map(l=>l.key===key?{...l,qty:Math.min(9999,Math.max(0,v))}:l)}));
+ const all=res?res.flatMap(r=>r.rows).filter(l=>l.qty>0):[],total=all.reduce((a,l)=>a+l.price*l.qty,0);
  if(res)return html`<div><button class="small" onClick=${()=>setRes(null)}>تعديل الاختيارات</button>
-  ${res.map(r=>html`<div key=${r.t}><h2>${TABS[r.t]}</h2>
-   ${r.rows.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand}، ${l.qty} × ${money(l.price)}</div></div><b>${money(l.price*l.qty)}</b></div>`)}
+  ${res.map(r=>html`<div key=${r.t}><h2>${TABS[r.t]}${r.brand?" - "+r.brand:""}</h2>
+   ${r.rows.map(l=>html`<div class=${l.qty?"card item sel":"card item"} key=${l.key}><div class="txt"><b>${l.name}</b><div class="price">${l.qty} × ${money(l.price)} = ${money(l.price*l.qty)}</div></div>
+    <div class="q"><button aria-label=${"إنقاص "+l.name} onClick=${()=>edit(r.t,l.key,l.qty-1)}>−</button><input inputMode="numeric" aria-label=${"كمية "+l.name} value=${l.qty} onFocus=${e=>e.target.select()} onChange=${e=>edit(r.t,l.key,parseInt(latin(e.target.value).replace(/\D/g,""),10)||0)}/><button aria-label=${"زيادة "+l.name} onClick=${()=>edit(r.t,l.key,l.qty+1)}>+</button></div></div>`)}
    ${r.missing.length>0&&html`<p class="miss">غير محسوبة (لم نجدها): ${r.missing.join("، ")}</p>`}</div>`)}
   <h2>المجموع الكلي التقديري: ${money(total)}</h2>
   <p>هذا الكشف تخميني تقريبي قابل للزيادة أو النقصان حسب خريطة البناء</p>
@@ -182,24 +215,24 @@ function Calc({items,close,move}){
   ${err&&html`<p role="alert" class="miss">${err}</p>`}
   <button class="green" onClick=${run}>احسب الكشف التقديري الشامل</button></div>`;
 }
-// تصغير الصورة إلى عرض 1000px وإرجاعها base64 بلا ترويسة
+// تصغير الصورة إلى عرض 1200px وإرجاعها base64 بلا ترويسة
 const shrink=file=>new Promise((ok,no)=>{
  const img=new Image(),url=URL.createObjectURL(file);
- img.onload=()=>{const r=Math.min(1,1000/img.width),c=document.createElement("canvas");c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
-  const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.82).split(",")[1])};
+ img.onload=()=>{const r=Math.min(1,1200/img.width),c=document.createElement("canvas");c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);
+  const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);ok(c.toDataURL("image/jpeg",.85).split(",")[1])};
  img.onerror=()=>{URL.revokeObjectURL(url);no(new Error("تعذّرت قراءة الصورة، جرّب صورة أخرى."))};
  img.src=url;
 });
 function Scan({items,close,done}){
- const [tab,setTab]=useState(null),[br,setBr]=useState(""),[busy,setBusy]=useState(false),[err,setErr]=useState("");
+ const [sel,setSel]=useState({}),[br,setBr]=useState({}),[busy,setBusy]=useState(false),[err,setErr]=useState("");
  const stop=React.useRef(null);
  useEffect(()=>()=>stop.current&&stop.current.abort(),[]);
- const brands=[...new Set(items.filter(i=>i.tab===tab).map(i=>i.brand))];
- const many=tab!==null&&tab!==4&&brands.length>1;
- const brand=many?br:tab===4?"":brands[0]||"";
- const ready=tab!==null&&brands.length>0&&(!many||br);
+ const brandsOf=t=>[...new Set(items.filter(i=>i.tab===t).map(i=>i.brand))];
+ const brandFor=t=>{const b=brandsOf(t);return t===4?"":[2].includes(t)||b.length<2?b.find(x=>norm(x).includes("قياسي"))||b[0]||"":br[t]||""};
+ const chosen=[0,1,3,2,4].filter(t=>sel[t]);
+ const ready=chosen.length>0&&chosen.every(t=>t===4||brandFor(t));
  const pill=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
- async function read(e){
+async function read(e){
   const file=e.target.files[0];e.target.value="";if(!file)return;
   setErr("");setBusy(true);
   const ctl=new AbortController();stop.current=ctl;
@@ -207,28 +240,30 @@ function Scan({items,close,done}){
   try{
    const imageBase64=await shrink(file);
    // بدون headers حتى لا يرفضها Google بسبب CORS
-   const res=await fetch(CONFIG.hook,{method:"POST",signal:ctl.signal,body:JSON.stringify({action:"scanImage",category:TABS[tab],brand,imageBase64,mimeType:"image/jpeg"})});
+   const res=await fetch(CONFIG.hook,{method:"POST",signal:ctl.signal,body:JSON.stringify({action:"scanImage",selections:chosen.map(t=>({category:TABS[t],brand:brandFor(t)})),imageBase64,mimeType:"image/jpeg"})});
    if(!res.ok)throw new Error("HTTP "+res.status);
    const data=await res.json();
    if(!Array.isArray(data.matched))throw new Error(data.error||"الرد لا يحتوي على قائمة matched.");
    const add={};let lost=0;
    data.matched.forEach(m=>{
-    const same=items.filter(i=>i.tab===tab&&i.sid&&i.sid===String(m.id).trim());
-    const it=same.find(i=>i.brand===brand)||same[0];
+    // id في رد السكربت هو عمود id في ورقة المواد
+    const same=items.filter(i=>chosen.includes(i.tab)&&i.sid&&Number(i.sid)===Number(m.id));
+    const it=same.find(i=>i.brand===brandFor(i.tab))||same[0];
     const n=Math.round(Number(latin(m.quantity)));
     it&&n>0?add[it.id]=(add[it.id]||0)+n:lost++;
    });
-   if(!Object.keys(add).length)throw new Error(data.matched.length?"وصلت مواد لكن أرقامها (id) لا تطابق مواد القسم.":"لم نتعرف على أي مادة. صوّر الورقة بوضوح وإضاءة جيدة.");
+   if(!Object.keys(add).length)throw new Error(data.matched.length?"وصلت مواد لكن أرقامها (id) لا تطابق مواد الأقسام المختارة.":"لم نتعرف على أي مادة. صوّر الورقة بوضوح وإضاءة جيدة.");
    done(add,lost);
   }catch(x){setErr(x.name==="AbortError"?"استغرقت القراءة وقتاً طويلاً، حاول مرة أخرى.":x.message);setBusy(false)}
   finally{clearTimeout(timer)}
  }
  if(busy)return html`<div style=${{textAlign:"center",padding:20}} role="status"><div class="spin"></div><p>جاري قراءة القائمة ومطابقة الأسعار...</p><button class="wide" onClick=${close}>إلغاء</button></div>`;
  return html`<div><button class="small" onClick=${close}>إغلاق</button>
-  <h2>1. اختر القسم</h2><div class="pills">${TABS.map((t,i)=>pill(t,tab===i,()=>{setTab(i);setBr("");setErr("")}))}</div>
-  ${many&&html`<div><h2>2. اختر الماركة</h2><div class="pills">${brands.map(b=>pill(b,br===b,()=>setBr(b)))}</div></div>`}
+  <h2>1. اختر الأقسام</h2>
+  ${[0,1,3,2,4].map(t=>html`<div class="card" key=${t}><label class="chk"><input type="checkbox" checked=${!!sel[t]} onChange=${e=>{setSel({...sel,[t]:e.target.checked});setErr("")}}/> ${TABS[t]}</label>
+   ${sel[t]&&[0,1,3].includes(t)&&brandsOf(t).length>1&&html`<div class="pills">${brandsOf(t).map(b=>pill(b,br[t]===b,()=>setBr({...br,[t]:b})))}</div>`}
+   ${sel[t]&&!brandsOf(t).length&&html`<p class="miss">لا توجد مواد في هذا القسم.</p>`}</div>`)}
   ${ready&&html`<label class="green pick">📸 صوّر القائمة أو اختر صورة<input type="file" accept="image/*" onChange=${read}/></label>`}
-  ${tab!==null&&!brands.length&&html`<p class="miss">لا توجد مواد في هذا القسم حالياً.</p>`}
   ${err&&html`<p role="alert" class="miss" dir="auto">${err}</p>`}</div>`;
 }
 function App(){
@@ -309,7 +344,7 @@ ${!shown.length&&html`<div class="card">${inTab.length?"لا توجد مادة �
 <div class=${order.length?"bar show":"bar"}><div class="w row"><div aria-live="polite"><div>عدد المواد: <b>${order.length}</b></div><b>${money(sum)}</b></div><button class="go" onClick=${()=>setModal("review")}>التالي: إرسال الطلب ⬅️</button></div></div>
 ${modal&&html`<div class="modal"><div role="dialog" aria-modal="true" class=${modal==="review"||modal==="info"?"full "+modal:""}>
 ${modal==="scan"?html`<${Scan} items=${all} close=${close} done=${(add,lost)=>{setCart(c=>{const n={...c};for(const id in add)n[id]=Math.min(9999,(n[id]||0)+add[id]);return n});setScanMsg("قارن الأعداد بورقتك قبل الإرسال."+(lost?" لم نتمكن من إضافة "+lost+" مادة.":""));setModal("review")}}/>`
-:modal==="est"?html`<${Calc} items=${all} close=${close} move=${rows=>{setCart(c=>{const n={...c};rows.forEach(l=>n[l.id]=l.qty);return n});setModal("review")}}/>`
+:modal==="est"?html`<${Calc} items=${all} close=${close} move=${rows=>{setCart(c=>{const n={...c};const add={};rows.forEach(l=>add[l.id]=(add[l.id]||0)+l.qty);return Object.assign(n,add)});setModal("review")}}/>`
 :modal==="reset"?html`<h2>هل أنت متأكد من مسح جميع المواد المختارة؟</h2><button class="wide go" onClick=${()=>{setCart({});close()}}>موافق</button><button class="wide" onClick=${close}>إلغاء</button>`
 :modal==="review"?html`<button class="small" onClick=${close}>رجوع للمواد</button><h2>راجع قائمتك</h2>${scanMsg&&html`<p class="miss" role="status">${scanMsg}</p>`}
  <div class="list">${order.map(l=>html`<div class="card row" key=${l.id}><div><b>${l.name}</b><div>${l.brand}، العدد ${l.qty}</div><div>${money(l.total)}</div></div><button class="del" onClick=${()=>set(l.id,0)}>حذف</button></div>`)}
