@@ -9,6 +9,7 @@
 <title>شركة الخيمة</title>
 <meta name="claude:search" content="تطبيق عربي لشركة مواد صحية وتأسيسات ماء ومجاري. يختار الزبون نوع المشروع والماركة، ويجمع المواد بالدينار العراقي، ويرسل الطلب عبر واتساب.">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
 :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0}
@@ -81,6 +82,7 @@ const html=htm.bind(React.createElement),{useState,useEffect}=React;
 const CONFIG={wa:"9647740262210",hook:"https://script.google.com/macros/s/AKfycbwgO5LPU1WKnE7w5y-qKZqJNzYXFt-pANHdBd6qm17GFkbHSaR-jm_XZYlo7vukFTYF/exec"};
 const money=n=>Math.round(n).toLocaleString("en-US")+" د.ع";
 const latin=s=>String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
+const escHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const TABS=["تأسيسات الماء","تأسيسات الصحيات","تأسيس الغاز","تأسيس السبالت","المناهيل"];
 const SIZES={0:["25","32","50"],1:["2","3","4","6"],4:["300","400","500","630"]};
 const UNIT={0:"ملم",1:"انج",4:"ملم"};
@@ -356,6 +358,7 @@ const [shareMsg,setShareMsg]=useState("");
 const [installPrompt,setInstallPrompt]=useState(null),[installed,setInstalled]=useState(isStandalone);
 const [topBtn,setTopBtn]=useState(false);
 const [toast,setToast]=useState(false);
+const [pdfBusy,setPdfBusy]=useState(false);
 const dismissToast=()=>{setToast(false);try{sessionStorage.setItem(TOAST_KEY,"1")}catch(e){}};
 useEffect(()=>{try{localStorage.setItem("khayma-customer",JSON.stringify(f))}catch(e){}},[f]);
 useEffect(()=>{try{localStorage.setItem("khayma-lists",JSON.stringify(lists))}catch(e){}},[lists]);
@@ -493,11 +496,49 @@ function loadList(lst){
 const delList=id=>setLists(prev=>prev.filter(x=>x.id!==id));
 const text=()=>{
  const groups={};
- order.forEach(l=>{const g=l.tab===4?TABS[4]:TABS[l.tab]+" - "+l.brand;(groups[g]=groups[g]||[]).push("- "+l.name+" | العدد: "+l.qty)});
+ order.forEach(l=>{const g=l.tab===4?TABS[4]:TABS[l.tab]+" - "+l.brand;(groups[g]=groups[g]||[]).push("- "+l.name+" | العدد: "+l.qty+" × "+money(l.unit)+" = "+money(l.total))});
  return ["*طلب جديد - شركة الخيمة*","الاسم: "+f.name.trim(),"الهاتف: "+latin(f.phone).trim(),"العنوان: "+(f.address.trim()||"-"),"الملاحظات: "+(f.notes.trim()||"-"),"",
   ...Object.entries(groups).map(([g,rows])=>"📌 "+g+":\n"+rows.join("\n")+"\n"),
   "──────────","*المجموع الكلي للطلبية: "+money(sum)+"*"].join("\n");
 };
+async function sharePdf(){
+ if(!order.length||pdfBusy)return;
+ if(typeof html2pdf==="undefined")return alert("تعذّر تحميل أداة PDF، تأكد من الاتصال بالإنترنت.");
+ setPdfBusy(true);
+ try{
+  const groups={};
+  order.forEach(l=>{const g=l.tab===4?TABS[4]:TABS[l.tab]+" - "+l.brand;(groups[g]=groups[g]||[]).push(l)});
+  const today=new Date().toLocaleDateString("en-GB");
+  const el=document.createElement("div");
+  el.setAttribute("dir","rtl");
+  el.style.cssText="font-family:Cairo,Tahoma,sans-serif;direction:rtl;text-align:right;width:720px;padding:18px;background:#fff;color:#2D3748;font-size:14px;line-height:1.5";
+  el.innerHTML=`<div style="background:#1E4E5F;color:#fff;padding:14px 18px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+   <div><div style="font-size:22px;font-weight:800">شركة الخيمة</div><div style="font-size:12px;color:#dbeafe">لتجارة المواد الصحية وتأسيسات الماء والمجاري</div></div>
+   <div style="text-align:left"><div style="font-size:15px;font-weight:800">كشف تسعير مواد تأسيسات</div><div style="font-size:12px;color:#dbeafe">التاريخ: ${escHtml(today)}</div></div>
+  </div>`+
+  Object.entries(groups).map(([g,rows])=>`<div style="margin-bottom:12px">
+   <div style="background:#EBF5FB;color:#1E4E5F;font-weight:800;padding:6px 10px;border-right:4px solid #3A7CA5;margin-bottom:4px">${escHtml(g)}</div>
+   <table style="width:100%;border-collapse:collapse;font-size:13px">
+    <thead><tr style="background:#3A7CA5;color:#fff"><th style="padding:6px 8px;text-align:right;border:1px solid #cbd5e0">اسم المادة</th><th style="padding:6px 8px;text-align:center;border:1px solid #cbd5e0;width:65px">العدد</th><th style="padding:6px 8px;text-align:center;border:1px solid #cbd5e0;width:115px">سعر المفرد</th><th style="padding:6px 8px;text-align:center;border:1px solid #cbd5e0;width:125px">المجموع</th></tr></thead>
+    <tbody>${rows.map((l,idx)=>`<tr style="background:${idx%2?"#F8FAFC":"#fff"}"><td style="padding:6px 8px;border:1px solid #E2E8F0;font-weight:600">${escHtml(l.name)}</td><td style="padding:6px 8px;border:1px solid #E2E8F0;text-align:center">${l.qty}</td><td style="padding:6px 8px;border:1px solid #E2E8F0;text-align:center">${escHtml(money(l.unit))}</td><td style="padding:6px 8px;border:1px solid #E2E8F0;text-align:center;font-weight:800;color:#1E4E5F">${escHtml(money(l.total))}</td></tr>`).join("")}</tbody>
+   </table></div>`).join("")+
+  `<div style="background:#EBF5FB;border:2px solid #1E4E5F;border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-top:10px">
+   <b style="font-size:16px;color:#1E4E5F">المجموع الكلي التقديري: ${escHtml(money(sum))}</b>
+   <span style="font-size:12px;color:#4A5568">هذا الكشف للمعاينة والتسعير</span>
+  </div>`;
+  const opt={margin:8,filename:"كشف_شركة_الخيمة.pdf",image:{type:"jpeg",quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["avoid-all","css","legacy"]}};
+  const blob=await html2pdf().set(opt).from(el).outputPdf("blob");
+  const file=new File([blob],"كشف_شركة_الخيمة.pdf",{type:"application/pdf"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+   try{await navigator.share({files:[file],title:"كشف تسعير - شركة الخيمة",text:"كشف تسعير مواد تأسيسات - شركة الخيمة"});return}
+   catch(e){if(e&&e.name==="AbortError")return}
+  }
+  const u=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=u;a.download="كشف_شركة_الخيمة.pdf";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),4000);
+ }catch(e){alert("تعذّر إنشاء ملف PDF، حاول مرة أخرى.")}
+ finally{setPdfBusy(false)}
+}
 
 function send(){
  const phone=latin(f.phone).replace(/\D/g,"");
@@ -595,12 +636,12 @@ ${modal==="scan"?html`<${Scan} items=${all} close=${close} done=${(add,lost,more
   </div>`}
  </div>`})}
  ${!order.length&&html`<div class="card">لم تختر أي مادة بعد. ارجع وأضف المواد.</div>`}</div>
- <div class="foot"><h2>المجموع: ${money(sum)}</h2><button class="go wide" disabled=${!order.length} style=${{opacity:order.length?1:.5}} onClick=${()=>{setSwap(null);setSwapAll(false);setModal("info")}}>تأكيد القائمة والمتابعة ⬅️</button></div>`
+ <div class="foot"><h2>المجموع: ${money(sum)}</h2><button class="go wide" disabled=${!order.length} style=${{opacity:order.length?1:.5}} onClick=${()=>{setSwap(null);setSwapAll(false);setModal("info")}}>تأكيد القائمة والمتابعة ⬅️</button><button class="wide" disabled=${!order.length||pdfBusy} onClick=${sharePdf} style=${{borderColor:"#3A7CA5",color:"#1E4E5F",background:"#fff",minHeight:48,marginTop:8,opacity:order.length?1:.5}}>${pdfBusy?"⏳ جاري تجهيز PDF...":"📤 إرسال الكشف لأبو البيت (PDF)"}</button></div>`
 :modal==="info"?html`<button class="small" onClick=${()=>{setErr("");setNote("");setModal("review")}}>رجوع للقائمة</button>
  ${field("name","الاسم (مطلوب)")}${field("phone","رقم الهاتف (مطلوب)","tel")}${field("address","العنوان (اختياري)")}
  <label>ملاحظات إضافية (اختياري)<textarea rows="1" value=${f.notes} onChange=${e=>setF({...f,notes:e.target.value})}></textarea></label>
  ${err&&html`<p role="alert" style=${{color:"#b42318",fontWeight:800}}>${err}</p>`}
- <button class="green" onClick=${send}>إرسال الطلب لواتساب شركة الخيمة</button>
+ <button class="green" onClick=${send}>✅ إرسال الطلب عبر واتساب</button>
  <button class="wide" onClick=${copy}>نسخ القائمة</button><p role="status">${note}</p>`
 :html`<h2>طلبك جاهز</h2><p>اضغط «إرسال» داخل واتساب حتى يصلنا الطلب.</p><a href=${modal.url} target="_blank" rel="noopener"><button class="green">فتح واتساب</button></a><button class="wide" onClick=${close}>إغلاق</button>`}
 </div></div>`}
