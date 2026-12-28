@@ -248,7 +248,7 @@ async function read(e){
    if(!Array.isArray(data.matched)&&!Array.isArray(data.uncertain))throw new Error(data.error||"الرد لا يحتوي على قائمة matched.");
    const findBySid=id=>{
     if(id==null||String(id).trim()==="")return null;
-    const same=items.filter(i=>chosen.includes(i.tab)&&i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()));
+    const same=items.filter(i=>i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()));
     if(same.length)return same.find(i=>i.brand===brandFor(i.tab))||same[0];
     return items.find(i=>i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()))||null;
    };
@@ -256,7 +256,7 @@ async function read(e){
    const add={};let lost=0;
    matched.forEach(m=>{
     // id في رد السكربت هو عمود id في ورقة المواد
-    const same=items.filter(i=>chosen.includes(i.tab)&&i.sid&&(Number(i.sid)===Number(m.id)||String(i.sid).trim()===String(m.id).trim()));
+    const same=items.filter(i=>i.sid&&(Number(i.sid)===Number(m.id)||String(i.sid).trim()===String(m.id).trim()));
     const it=same.find(i=>i.brand===brandFor(i.tab))||same[0];
     const n=Math.round(Number((latin(m.quantity??"").match(/\d+(\.\d+)?/)||[0])[0]));
     it&&n>0?add[it.id]=(add[it.id]||0)+n:lost++;
