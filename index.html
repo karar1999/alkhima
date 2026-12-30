@@ -9,6 +9,14 @@
 <title>شركة الخيمة</title>
 <meta name="claude:search" content="تطبيق عربي لشركة مواد صحية وتأسيسات ماء ومجاري. يختار الزبون نوع المشروع والماركة، ويجمع المواد بالدينار العراقي، ويرسل الطلب عبر واتساب.">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<script>
+  window.deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    window.deferredPrompt = e;
+    window.dispatchEvent(new Event('pwa-ready'));
+  });
+</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <style>
 :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -355,7 +363,7 @@ const [unsure,setUnsure]=useState([]),[scanMsg,setScanMsg]=useState(""),[modal,s
 const [swap,setSwap]=useState(null),[swapAll,setSwapAll]=useState(false);
 const [lists,setLists]=useState(savedLists),[listName,setListName]=useState(""),[listErr,setListErr]=useState("");
 const [shareMsg,setShareMsg]=useState("");
-const [installPrompt,setInstallPrompt]=useState(null),[installed,setInstalled]=useState(isStandalone);
+const [hasPrompt,setHasPrompt]=useState(()=>!!window.deferredPrompt),[installed,setInstalled]=useState(isStandalone);
 const [topBtn,setTopBtn]=useState(false);
 const [toast,setToast]=useState(false);
 const [pdfBusy,setPdfBusy]=useState(false);
@@ -364,13 +372,14 @@ useEffect(()=>{try{localStorage.setItem("khayma-customer",JSON.stringify(f))}cat
 useEffect(()=>{try{localStorage.setItem("khayma-lists",JSON.stringify(lists))}catch(e){}},[lists]);
 useEffect(()=>{
  if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
- const onPrompt=e=>{e.preventDefault();setInstallPrompt(e)};
- const onInstalled=()=>{setInstalled(true);setInstallPrompt(null);setToast(false)};
+ if(window.deferredPrompt)setHasPrompt(true);
+ const onReady=()=>setHasPrompt(true);
+ const onInstalled=()=>{setInstalled(true);window.deferredPrompt=null;setHasPrompt(false);setToast(false)};
  const onScroll=()=>setTopBtn(window.scrollY>300);
- window.addEventListener("beforeinstallprompt",onPrompt);
+ window.addEventListener("pwa-ready",onReady);
  window.addEventListener("appinstalled",onInstalled);
  window.addEventListener("scroll",onScroll,{passive:true});
- return()=>{window.removeEventListener("beforeinstallprompt",onPrompt);window.removeEventListener("appinstalled",onInstalled);window.removeEventListener("scroll",onScroll)};
+ return()=>{window.removeEventListener("pwa-ready",onReady);window.removeEventListener("appinstalled",onInstalled);window.removeEventListener("scroll",onScroll)};
 },[]);
 useEffect(()=>{
  if(installed||toastSeen())return;
@@ -393,15 +402,17 @@ const shown=inTab.filter(i=>(tab===4||i.brand===current)&&matchSearch(i,q)&&(siz
 const btn=(label,on,fn,k)=>html`<button key=${k||label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
 const close=()=>{setScanMsg("");setSwap(null);setSwapAll(false);setListName("");setListErr("");setModal(null);setErr("");setNote("")};
 async function installApp(){
- if(installPrompt){
-  installPrompt.prompt();
-  const r=await installPrompt.userChoice.catch(()=>null);
-  if(r&&r.outcome==="accepted")setInstalled(true);
-  setInstallPrompt(null);
+ const p=window.deferredPrompt;
+ if(p){
+  p.prompt();
+  const r=await p.userChoice.catch(()=>null);
+  if(r&&r.outcome==="accepted"){setInstalled(true);setToast(false)}
+  window.deferredPrompt=null;
+  setHasPrompt(false);
  }else if(isIOS){
   alert("لتثبيت التطبيق على شاشتك: اضغط زر المشاركة ⬆️ بالأسفل ثم اختر (إضافة إلى الشاشة الرئيسية)");
  }else{
-  alert("لتثبيت التطبيق: اضغط قائمة المتصفح (⋮) ثم اختر (تثبيت التطبيق) أو (إضافة إلى الشاشة الرئيسية)");
+  alert("لتثبيت التطبيق على شاشتك: افتح قائمة المتصفح (⋮) واختر (إضافة إلى الشاشة الرئيسية)");
  }
 }
 function shareApp(){
@@ -560,6 +571,7 @@ function copy(){
 }
 const field=(k,label,type)=>html`<label>${label}<input type=${type||"text"} value=${f[k]} onChange=${e=>setF({...f,[k]:e.target.value})}/></label>`;
 const complements=modal==="review"?getComplements():[];
+const promptReady=hasPrompt||!!window.deferredPrompt;
 const toastBottom=order.length
  ?(topBtn?"calc(148px + env(safe-area-inset-bottom,0px))":"calc(94px + env(safe-area-inset-bottom,0px))")
  :(topBtn?"calc(70px + env(safe-area-inset-bottom,0px))":"calc(16px + env(safe-area-inset-bottom,0px))");
@@ -587,8 +599,8 @@ ${!shown.length&&html`<div class="card">${inTab.length?"لا توجد مادة �
 </div>`}
 </main>
 ${toast&&!modal&&html`<div role="status" style=${{position:"fixed",left:12,right:12,bottom:toastBottom,maxWidth:616,margin:"0 auto",background:"#1E4E5F",color:"#fff",borderRadius:14,padding:"10px 12px",boxShadow:"0 6px 20px #00000033",display:"flex",alignItems:"center",gap:8,fontSize:".9rem",lineHeight:1.45,zIndex:8}}>
- <span style=${{flex:1}}>${installPrompt?"📲 ثبّت تطبيق شركة الخيمة على شاشتك للوصول السريع":isIOS?"📲 لتثبيت التطبيق: اضغط زر المشاركة ⬆️ بالأسفل ثم اختر (إضافة إلى الشاشة الرئيسية)":"📲 لتثبيت التطبيق على شاشتك: افتح قائمة المتصفح (⋮) واختر (إضافة إلى الشاشة الرئيسية)"}</span>
- ${installPrompt&&html`<button onClick=${()=>{dismissToast();installApp()}} style=${{minHeight:34,padding:"4px 12px",fontSize:".85rem",borderRadius:8,background:"#fff",border:"none",color:"#1E4E5F",fontWeight:800,flexShrink:0}}>تثبيت</button>`}
+ <span style=${{flex:1}}>${promptReady?"📲 ثبّت تطبيق شركة الخيمة على شاشتك للوصول السريع":isIOS?"📲 لتثبيت التطبيق: اضغط زر المشاركة ⬆️ بالأسفل ثم اختر (إضافة إلى الشاشة الرئيسية)":"📲 لتثبيت التطبيق على شاشتك: افتح قائمة المتصفح (⋮) واختر (إضافة إلى الشاشة الرئيسية)"}</span>
+ ${promptReady&&html`<button onClick=${()=>{dismissToast();installApp()}} style=${{minHeight:34,padding:"4px 12px",fontSize:".85rem",borderRadius:8,background:"#fff",border:"none",color:"#1E4E5F",fontWeight:800,flexShrink:0}}>تثبيت</button>`}
  <button aria-label="إغلاق" onClick=${dismissToast} style=${{minHeight:34,width:34,padding:0,borderRadius:8,background:"transparent",border:"1px solid #ffffff44",color:"#fff",fontSize:"1.2rem",lineHeight:1,flexShrink:0}}>×</button>
 </div>`}
 ${topBtn&&!modal&&html`<button aria-label="الصعود للأعلى" onClick=${()=>window.scrollTo({top:0,behavior:"smooth"})} style=${{position:"fixed",left:14,bottom:order.length?"calc(94px + env(safe-area-inset-bottom,0px))":"calc(16px + env(safe-area-inset-bottom,0px))",width:44,height:44,minHeight:44,padding:0,borderRadius:"50%",background:"#1E4E5F",border:"2px solid #ffffffcc",color:"#fff",fontSize:"1.15rem",lineHeight:1,boxShadow:"0 2px 8px #0004",zIndex:8}}>⬆️</button>`}
