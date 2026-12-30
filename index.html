@@ -164,7 +164,8 @@ const SEARCH_SYN=[
  [["سيفون"],["كلي","مجمع كلي","قلي"]],
  [["نبل","وصله"],["ادبتر","ادابتر"]],
  [["كاك","حنفيه"],["قفل","سار قفل"]],
- [["ربله","ربل","لاستيكه","لاستيك"],["واشر"]]
+ [["ربله","ربل","لاستيكه","لاستيك"],["واشر"]],
+ [["شيش مسنن","برغي تعليك","ستد"],["ستد شيش مسنن","شيش مسنن","ستد"]]
 ];
 const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 function matchSearch(it,rawQ){
@@ -288,60 +289,102 @@ const shrink=file=>new Promise((ok,no)=>{
  img.src=url;
 });
 function Scan({items,close,done}){
- const [sel,setSel]=useState({}),[br,setBr]=useState({}),[busy,setBusy]=useState(false),[err,setErr]=useState("");
- const stop=React.useRef(null);
- useEffect(()=>()=>stop.current&&stop.current.abort(),[]);
+ const [sel,setSel]=useState({}),[br,setBr]=useState({}),[images,setImages]=useState([]),[busy,setBusy]=useState(false),[prog,setProg]=useState(""),[err,setErr]=useState("");
+ const stop=React.useRef(null),urlsRef=React.useRef([]);
+ useEffect(()=>()=>{stop.current&&stop.current.abort();urlsRef.current.forEach(u=>URL.revokeObjectURL(u))},[]);
  const brandsOf=t=>[...new Set(items.filter(i=>i.tab===t).map(i=>i.brand))];
  const brandFor=t=>{const b=brandsOf(t);return t===4?"":[2].includes(t)||b.length<2?b.find(x=>norm(x).includes("قياسي"))||b[0]||"":br[t]||""};
  const chosen=[0,1,3,2,4,5].filter(t=>sel[t]);
  const ready=chosen.length>0&&chosen.every(t=>t===4||brandFor(t));
  const pill=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
-async function read(e){
-  const file=e.target.files[0];e.target.value="";if(!file)return;
+ function addFiles(e){
+  const files=[...(e.target.files||[])].filter(Boolean);e.target.value="";
+  if(!files.length)return;
+  setErr("");
+  setImages(prev=>{
+   const room=4-prev.length;
+   if(room<=0){setErr("الحد الأقصى هو 4 صور للقائمة الواحدة.");return prev}
+   const take=files.slice(0,room).map((file,i)=>{const url=URL.createObjectURL(file);urlsRef.current.push(url);return{id:Date.now()+"-"+Math.random()+"-"+i,file,url}});
+   if(files.length>room)setErr("تمت إضافة "+take.length+" صور (الحد الأقصى 4 صور).");
+   return[...prev,...take];
+  });
+ }
+ function removeImg(id){
+  setImages(prev=>{
+   const target=prev.find(x=>x.id===id);
+   if(target){URL.revokeObjectURL(target.url);urlsRef.current=urlsRef.current.filter(u=>u!==target.url)}
+   return prev.filter(x=>x.id!==id);
+  });
+  setErr("");
+ }
+ async function startScan(){
+  if(!ready||!images.length||busy)return;
   setErr("");setBusy(true);
   const ctl=new AbortController();stop.current=ctl;
-  const timer=setTimeout(()=>ctl.abort(),90000);
+  const add={},allUnsure=[];let lost=0,totalMatched=0;
+  const findBySid=id=>{
+   if(id==null||String(id).trim()==="")return null;
+   const same=items.filter(i=>i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()));
+   if(same.length)return same.find(i=>i.brand===brandFor(i.tab))||same[0];
+   return items.find(i=>i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()))||null;
+  };
   try{
-   const imageBase64=await shrink(file);
-   // بدون headers حتى لا يرفضها Google بسبب CORS
-   const res=await fetch(CONFIG.hook,{method:"POST",signal:ctl.signal,body:JSON.stringify({action:"scanImage",selections:chosen.map(t=>({category:TABS[t],brand:brandFor(t)})),imageBase64,mimeType:"image/jpeg"})});
-   if(!res.ok)throw new Error("HTTP "+res.status);
-   const data=await res.json();
-   if(!Array.isArray(data.matched)&&!Array.isArray(data.uncertain))throw new Error(data.error||"الرد لا يحتوي على قائمة matched.");
-   const findBySid=id=>{
-    if(id==null||String(id).trim()==="")return null;
-    const same=items.filter(i=>i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()));
-    if(same.length)return same.find(i=>i.brand===brandFor(i.tab))||same[0];
-    return items.find(i=>i.sid&&(Number(i.sid)===Number(id)||String(i.sid).trim()===String(id).trim()))||null;
-   };
-   const matched=Array.isArray(data.matched)?data.matched:[];
-   const add={};let lost=0;
-   matched.forEach(m=>{
-    // id في رد السكربت هو عمود id في ورقة المواد
-    const same=items.filter(i=>i.sid&&(Number(i.sid)===Number(m.id)||String(i.sid).trim()===String(m.id).trim()));
-    const it=same.find(i=>i.brand===brandFor(i.tab))||same[0];
-    const n=Math.round(Number((latin(m.quantity??"").match(/\d+(\.\d+)?/)||[0])[0]));
-    it&&n>0?add[it.id]=(add[it.id]||0)+n:lost++;
-   });
-   const unsure=(Array.isArray(data.uncertain)?data.uncertain:[]).map((u,k)=>({
-    key:Date.now()+"-"+k,
-    text:String(u.rawText??"").trim(),
-    qty:Math.max(0,Math.round(Number((latin(u.quantity??"").match(/\d+(\.\d+)?/)||[0])[0])))||0,
-    options:[...new Set((Array.isArray(u.suggestionIds)?u.suggestionIds:[]).map(findBySid).filter(Boolean))]
-   }));
-   if(!Object.keys(add).length&&!unsure.length)throw new Error(matched.length?"وصلت مواد لكن أرقامها (id) لا تطابق مواد الأقسام المختارة.":"لم نتعرف على أي مادة. صوّر الورقة بوضوح وإضاءة جيدة.");
-   done(add,lost,unsure);
-  }catch(x){setErr(x.name==="AbortError"?"استغرقت القراءة وقتاً طويلاً، حاول مرة أخرى.":x.message);setBusy(false)}
-  finally{clearTimeout(timer)}
+   for(let idx=0;idx<images.length;idx++){
+    if(ctl.signal.aborted)throw new DOMException("Aborted","AbortError");
+    setProg(`جاري قراءة الصورة ${idx+1} من ${images.length}...`);
+    const timer=setTimeout(()=>ctl.abort(),90000);
+    try{
+     const imageBase64=await shrink(images[idx].file);
+     // بدون headers حتى لا يرفضها Google بسبب CORS
+     const res=await fetch(CONFIG.hook,{method:"POST",signal:ctl.signal,body:JSON.stringify({action:"scanImage",selections:chosen.map(t=>({category:TABS[t],brand:brandFor(t)})),imageBase64,mimeType:"image/jpeg"})});
+     if(!res.ok)throw new Error("HTTP "+res.status);
+     const data=await res.json();
+     if(!Array.isArray(data.matched)&&!Array.isArray(data.uncertain))throw new Error(data.error||"الرد لا يحتوي على قائمة matched.");
+     const matched=Array.isArray(data.matched)?data.matched:[];
+     totalMatched+=matched.length;
+     matched.forEach(m=>{
+      // id في رد السكربت هو عمود id في ورقة المواد
+      const same=items.filter(i=>i.sid&&(Number(i.sid)===Number(m.id)||String(i.sid).trim()===String(m.id).trim()));
+      const it=same.find(i=>i.brand===brandFor(i.tab))||same[0];
+      const n=Math.round(Number((latin(m.quantity??"").match(/\d+(\.\d+)?/)||[0])[0]));
+      it&&n>0?add[it.id]=(add[it.id]||0)+n:lost++;
+     });
+     (Array.isArray(data.uncertain)?data.uncertain:[]).forEach((u,k)=>{
+      allUnsure.push({
+       key:Date.now()+"-"+idx+"-"+k,
+       text:String(u.rawText??"").trim(),
+       qty:Math.max(0,Math.round(Number((latin(u.quantity??"").match(/\d+(\.\d+)?/)||[0])[0])))||0,
+       options:[...new Set((Array.isArray(u.suggestionIds)?u.suggestionIds:[]).map(findBySid).filter(Boolean))]
+      });
+     });
+    }finally{clearTimeout(timer)}
+   }
+   if(!Object.keys(add).length&&!allUnsure.length)throw new Error(totalMatched?"وصلت مواد لكن أرقامها (id) لا تطابق مواد الأقسام المختارة.":"لم نتعرف على أي مادة. صوّر الورقة بوضوح وإضاءة جيدة.");
+   done(add,lost,allUnsure);
+  }catch(x){setErr(x.name==="AbortError"?"استغرقت القراءة وقتاً طويلاً، حاول مرة أخرى.":x.message);setBusy(false);setProg("")}
  }
- if(busy)return html`<div style=${{textAlign:"center",padding:20}} role="status"><div class="spin"></div><p>جاري قراءة القائمة ومطابقة الأسعار...</p><button class="wide" onClick=${close}>إلغاء</button></div>`;
+ if(busy)return html`<div style=${{textAlign:"center",padding:20}} role="status"><div class="spin"></div><p>${prog||"جاري قراءة القائمة ومطابقة الأسعار..."}</p><button class="wide" onClick=${close}>إلغاء</button></div>`;
  return html`<div><button class="small" onClick=${close}>إغلاق</button>
   <h2>1. اختر الأقسام</h2>
   ${[0,1,3,2,4,5].map(t=>html`<div class="card" key=${t}><label class="chk"><input type="checkbox" checked=${!!sel[t]} onChange=${e=>{setSel({...sel,[t]:e.target.checked});setErr("")}}/> ${TABS[t]}</label>
    ${sel[t]&&[0,1,3,5].includes(t)&&brandsOf(t).length>1&&html`<div class="pills">${brandsOf(t).map(b=>pill(b,br[t]===b,()=>setBr({...br,[t]:b})))}</div>`}
    ${sel[t]&&!brandsOf(t).length&&html`<p class="miss">لا توجد مواد في هذا القسم.</p>`}</div>`)}
-  ${ready&&html`<label class="green pick">📸 صوّر القائمة أو اختر صورة<input type="file" accept="image/*" onChange=${read}/></label>`}
-  ${err&&html`<p role="alert" class="miss" dir="auto">${err}</p>`}</div>`;
+  <h2>2. صور القائمة (حتى 4 صور)</h2>
+  ${!images.length
+   ?html`<label class="wide pick" style=${{border:"2px dashed #3A7CA5",background:"#EBF5FB",color:"#1E4E5F",minHeight:54,fontWeight:800}}>📸 صوّر القائمة أو اختر صوراً<input type="file" accept="image/*" multiple onChange=${addFiles}/></label>`
+   :html`<div>
+    <div style=${{display:"flex",flexWrap:"wrap",gap:8,alignItems:"center",marginTop:8}}>
+     ${images.map((im,idx)=>html`<div key=${im.id} style=${{position:"relative",width:74,height:74,borderRadius:10,overflow:"hidden",border:"2px solid #3A7CA5",background:"#fff",flexShrink:0}}>
+      <img src=${im.url} alt=${"صورة "+(idx+1)} style=${{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>
+      <button type="button" aria-label=${"حذف صورة "+(idx+1)} onClick=${()=>removeImg(im.id)} style=${{position:"absolute",top:2,left:2,width:24,height:24,minHeight:24,padding:0,borderRadius:"50%",background:"#b42318",border:"1px solid #fff",color:"#fff",fontSize:"1rem",lineHeight:1}}>×</button>
+     </div>`)}
+     ${images.length<4&&html`<label class="pick" style=${{marginTop:0,height:74,padding:"0 12px",border:"2px dashed #3A7CA5",background:"#EBF5FB",color:"#1E4E5F",fontWeight:800,fontSize:".9rem",borderRadius:10}}>+ إضافة صورة أخرى<input type="file" accept="image/*" multiple onChange=${addFiles}/></label>`}
+    </div>
+    ${ready
+     ?html`<button class="green" onClick=${startScan}>🚀 ابدأ قراءة القائمة (${images.length} صور)</button>`
+     :html`<p class="miss" style=${{marginTop:8}}>اختر قسماً واحداً على الأقل (والماركة إن وجدت) لبدء القراءة.</p>`}
+   </div>`}
+  ${err&&html`<p role="alert" class="miss" dir="auto" style=${{marginTop:8}}>${err}</p>`}</div>`;
 }
 function App(){
 const [tab,setTab]=useState(0),[brand,setBrand]=useState({}),[cart,setCart]=useState({});
@@ -358,7 +401,7 @@ function loadItems(bg){
   .catch(e=>{if(!bg)setFail(e.name+": "+e.message)});
 }
 useEffect(()=>{loadItems(!!items)},[]);
-const [q,setQ]=useState(""),[size,setSize]=useState("الكل"),[f,setF]=useState(saved);
+const [q,setQ]=useState(""),[size,setSize]=useState("الكل"),[searchAll,setSearchAll]=useState(false),[f,setF]=useState(saved);
 const [unsure,setUnsure]=useState([]),[scanMsg,setScanMsg]=useState(""),[modal,setModal]=useState(null),[err,setErr]=useState(""),[note,setNote]=useState("");
 const [swap,setSwap]=useState(null),[swapAll,setSwapAll]=useState(false);
 const [lists,setLists]=useState(savedLists),[listName,setListName]=useState(""),[listErr,setListErr]=useState("");
@@ -398,7 +441,13 @@ const tabQty=i=>order.filter(l=>l.tab===i).reduce((a,l)=>a+l.qty,0);
 const set=(id,n)=>setCart(c=>({...c,[id]:Math.min(9999,Math.max(0,n))}));
 const inTab=all.filter(i=>i.tab===tab),brands=[...new Set(inTab.map(i=>i.brand))];
 const current=brands.includes(brand[tab])?brand[tab]:brands[0];
-const shown=inTab.filter(i=>(tab===4||i.brand===current)&&matchSearch(i,q)&&(size==="الكل"||!SIZES[tab]||fits(i,size)));
+const searching=q.trim()!=="";
+const scoped=searching
+ ?inTab.filter(i=>(tab===4||i.brand===current)&&matchSearch(i,q))
+ :inTab.filter(i=>(tab===4||i.brand===current)&&(size==="الكل"||!SIZES[tab]||fits(i,size)));
+const fallback=searching&&scoped.length===0;
+const showGlobal=searching&&(fallback||searchAll);
+const shown=showGlobal?all.filter(i=>matchSearch(i,q)):scoped;
 const btn=(label,on,fn,k)=>html`<button key=${k||label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
 const close=()=>{setScanMsg("");setSwap(null);setSwapAll(false);setListName("");setListErr("");setModal(null);setErr("");setNote("")};
 async function installApp(){
@@ -579,10 +628,10 @@ const toastBottom=order.length
 return html`<div>
 <header><div class="w row"><div style=${{textAlign:"right",minWidth:0}}><h1>شركة الخيمة</h1><p>لتجارة المواد الصحية وتأسيسات الماء والمجاري</p></div><div style=${{display:"flex",gap:6,flexShrink:0}}>${!installed&&html`<button onClick=${installApp} style=${{minHeight:36,padding:"4px 10px",fontSize:".82rem",borderRadius:999,background:"#3A7CA5",border:"1px solid #ffffff44",color:"#fff",whiteSpace:"nowrap"}}>📲 تثبيت</button>`}<button onClick=${shareApp} style=${{minHeight:36,padding:"4px 10px",fontSize:".82rem",borderRadius:999,background:"#3A7CA5",border:"1px solid #ffffff44",color:"#fff",whiteSpace:"nowrap"}}>🔗 مشاركة</button></div></div>${shareMsg&&html`<div role="status" style=${{fontSize:".8rem",color:"#dbeafe",marginTop:2}}>${shareMsg}</div>`}</header>
 <main class="w">
-<div class="filters"><div class="lbl">القسم</div><div class="tabs">${TABS.map((t,i)=>{const c=tabQty(i);return btn(c?t+" ("+c+")":t,tab===i,()=>{setTab(i);setQ("");setSize("الكل")},t)})}</div>
+<div class="filters"><div class="lbl">القسم</div><div class="tabs">${TABS.map((t,i)=>{const c=tabQty(i);return btn(c?t+" ("+c+")":t,tab===i,()=>{setTab(i);setQ("");setSize("الكل");setSearchAll(false)},t)})}</div>
 ${items&&!fail&&html`<div>
-${tab!==4&&brands.length>1&&html`<div><div class="lbl">الماركة</div><div class="chips">${brands.map(b=>btn(b,current===b,()=>setBrand({...brand,[tab]:b})))}</div></div>`}
-<input aria-label="بحث" placeholder="اكتب اسم المادة للبحث..." value=${q} onChange=${e=>setQ(e.target.value)}/>
+${tab!==4&&brands.length>1&&html`<div><div class="lbl">الماركة</div><div class="chips">${brands.map(b=>btn(b,current===b,()=>{setBrand({...brand,[tab]:b});setSearchAll(false)}))}</div></div>`}
+<input aria-label="بحث" placeholder="اكتب اسم المادة للبحث..." value=${q} onChange=${e=>{setQ(e.target.value);setSearchAll(false)}}/>
 ${SIZES[tab]&&html`<div><div class="lbl">القياس</div><div class="chips sizes">${["الكل",...SIZES[tab]].map(v=>btn(v==="الكل"?v:v+" "+UNIT[tab],size===v,()=>setSize(v)))}</div></div>`}
 </div>`}
 </div>
@@ -590,12 +639,14 @@ ${fail?html`<div class="card" role="alert"><b>تعذّر تحميل القائم
 :!items?html`<div class="card" role="status" style=${{textAlign:"center",padding:28}}><div class="spin"></div>جاري تحميل قائمة مواد شركة الخيمة...</div>`
 :html`<div>
 <div class="row head"><h2>المواد</h2><div style=${{display:"flex",flexWrap:"wrap",gap:6}}><button class="clear" onClick=${()=>setModal("est")}>🧮 تخمين الكميات</button><button class="clear" onClick=${()=>setModal("scan")}>📸 تصوير قائمة</button><button class="clear" onClick=${()=>setModal("lists")}>📋 قوائمي</button><button class="clear" onClick=${()=>setModal("reset")}>مسح الاختيارات</button></div></div>
+${fallback&&shown.length>0&&html`<div class="card" role="status" style=${{background:"#EBF5FB",border:"1px solid #3A7CA555",color:"#1E4E5F",fontSize:".92rem",fontWeight:600,padding:"8px 12px",marginTop:6}}>💡 لم نجدها في القسم الحالي، إليك نتائج مطابقة من أقسام أخرى:</div>`}
 ${shown.map(i=>{const n=cart[i.id]||0;return html`<div key=${i.id} class=${n?"card item sel":"card item"}>
- <div class="txt"><b>${i.name}</b><div class="price">${money(i.price)}</div></div>
+ <div class="txt"><b>${i.name}</b>${showGlobal&&html`<div class="lbl" style=${{marginTop:0}}>${TABS[i.tab]}${i.brand?" - "+i.brand:""}</div>`}<div class="price">${money(i.price)}</div></div>
  <div class="q"><button aria-label=${"إنقاص "+i.name} onClick=${()=>set(i.id,n-1)}>−</button>
  <input inputMode="numeric" aria-label=${"كمية "+i.name} value=${n} onFocus=${e=>e.target.select()} onChange=${e=>set(i.id,parseInt(latin(e.target.value).replace(/\D/g,""),10)||0)}/>
  <button aria-label=${"زيادة "+i.name} onClick=${()=>set(i.id,n+1)}>+</button></div></div>`})}
-${!shown.length&&html`<div class="card">${inTab.length?"لا توجد مادة بهذا البحث. اضغط «الكل» أو امسح الكتابة.":"لا توجد مواد في هذا القسم حالياً."}</div>`}
+${searching&&!fallback&&!searchAll&&shown.length>0&&html`<button class="wide" onClick=${()=>setSearchAll(true)} style=${{borderColor:"#3A7CA5",color:"#1E4E5F",background:"#fff",minHeight:44,fontSize:".92rem",marginTop:8}}>🔍 البحث عن «${q.trim()}» في جميع الأقسام</button>`}
+${!shown.length&&html`<div class="card">${searching?"لا توجد مادة مطابقة في جميع الأقسام. جرّب كلمة أخرى أو امسح البحث.":inTab.length?"لا توجد مادة بهذا القياس. اضغط «الكل».":"لا توجد مواد في هذا القسم حالياً."}</div>`}
 </div>`}
 </main>
 ${toast&&!modal&&html`<div role="status" style=${{position:"fixed",left:12,right:12,bottom:toastBottom,maxWidth:616,margin:"0 auto",background:"#1E4E5F",color:"#fff",borderRadius:14,padding:"10px 12px",boxShadow:"0 6px 20px #00000033",display:"flex",alignItems:"center",gap:8,fontSize:".9rem",lineHeight:1.45,zIndex:8}}>
