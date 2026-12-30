@@ -91,11 +91,11 @@ const CONFIG={wa:"9647740262210",hook:"https://script.google.com/macros/s/AKfycb
 const money=n=>Math.round(n).toLocaleString("en-US")+" د.ع";
 const latin=s=>String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
 const escHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const TABS=["تأسيسات الماء","تأسيسات المجاري","تأسيس الغاز","تأسيس السبالت","المناهيل"];
+const TABS=["تأسيسات الماء","تأسيسات المجاري","تأسيس الغاز","تأسيس السبالت","المناهيل","قفايص التعليك"];
 const SIZES={0:["25","32","50"],1:["2","3","4","6"],4:["300","400","500","630"]};
 const UNIT={0:"ملم",1:"انج",4:"ملم"};
 const norm=v=>latin(v??"").replace(/[أإآ]/g,"ا").toLowerCase().trim();
-const sectionOf=v=>TABS.findIndex(t=>norm(t)===norm(v).replace(/\s+/g," "));
+const sectionOf=v=>{const s=norm(v).replace(/\s+/g," ");return s==="تاسيسات الصحيات"?1:TABS.findIndex(t=>norm(t)===s)};
 const pick=(r,keys)=>{for(const k in r)if(keys.includes(norm(k)))return String(r[k]??"").trim();return ""};
 // يقبل: مصفوفة صفوف، أو {items|data|products:[...]}، أو {اسم القسم:[...]}، أو صفوفاً أول صف فيها عناوين
 // يحذف اسم الماركة من بداية اسم المادة (لا ينطبق على التركي ولا المناهيل)
@@ -293,7 +293,7 @@ function Scan({items,close,done}){
  useEffect(()=>()=>stop.current&&stop.current.abort(),[]);
  const brandsOf=t=>[...new Set(items.filter(i=>i.tab===t).map(i=>i.brand))];
  const brandFor=t=>{const b=brandsOf(t);return t===4?"":[2].includes(t)||b.length<2?b.find(x=>norm(x).includes("قياسي"))||b[0]||"":br[t]||""};
- const chosen=[0,1,3,2,4].filter(t=>sel[t]);
+ const chosen=[0,1,3,2,4,5].filter(t=>sel[t]);
  const ready=chosen.length>0&&chosen.every(t=>t===4||brandFor(t));
  const pill=(label,on,fn)=>html`<button key=${label} class=${on?"on":""} aria-pressed=${on} onClick=${fn}>${label}</button>`;
 async function read(e){
@@ -337,8 +337,8 @@ async function read(e){
  if(busy)return html`<div style=${{textAlign:"center",padding:20}} role="status"><div class="spin"></div><p>جاري قراءة القائمة ومطابقة الأسعار...</p><button class="wide" onClick=${close}>إلغاء</button></div>`;
  return html`<div><button class="small" onClick=${close}>إغلاق</button>
   <h2>1. اختر الأقسام</h2>
-  ${[0,1,3,2,4].map(t=>html`<div class="card" key=${t}><label class="chk"><input type="checkbox" checked=${!!sel[t]} onChange=${e=>{setSel({...sel,[t]:e.target.checked});setErr("")}}/> ${TABS[t]}</label>
-   ${sel[t]&&[0,1,3].includes(t)&&brandsOf(t).length>1&&html`<div class="pills">${brandsOf(t).map(b=>pill(b,br[t]===b,()=>setBr({...br,[t]:b})))}</div>`}
+  ${[0,1,3,2,4,5].map(t=>html`<div class="card" key=${t}><label class="chk"><input type="checkbox" checked=${!!sel[t]} onChange=${e=>{setSel({...sel,[t]:e.target.checked});setErr("")}}/> ${TABS[t]}</label>
+   ${sel[t]&&[0,1,3,5].includes(t)&&brandsOf(t).length>1&&html`<div class="pills">${brandsOf(t).map(b=>pill(b,br[t]===b,()=>setBr({...br,[t]:b})))}</div>`}
    ${sel[t]&&!brandsOf(t).length&&html`<p class="miss">لا توجد مواد في هذا القسم.</p>`}</div>`)}
   ${ready&&html`<label class="green pick">📸 صوّر القائمة أو اختر صورة<input type="file" accept="image/*" onChange=${read}/></label>`}
   ${err&&html`<p role="alert" class="miss" dir="auto">${err}</p>`}</div>`;
