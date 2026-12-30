@@ -91,7 +91,7 @@ const CONFIG={wa:"9647740262210",hook:"https://script.google.com/macros/s/AKfycb
 const money=n=>Math.round(n).toLocaleString("en-US")+" د.ع";
 const latin=s=>String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
 const escHtml=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const TABS=["تأسيسات الماء","تأسيسات الصحيات","تأسيس الغاز","تأسيس السبالت","المناهيل"];
+const TABS=["تأسيسات الماء","تأسيسات المجاري","تأسيس الغاز","تأسيس السبالت","المناهيل"];
 const SIZES={0:["25","32","50"],1:["2","3","4","6"],4:["300","400","500","630"]};
 const UNIT={0:"ملم",1:"انج",4:"ملم"};
 const norm=v=>latin(v??"").replace(/[أإآ]/g,"ا").toLowerCase().trim();
